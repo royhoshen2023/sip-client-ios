@@ -155,6 +155,20 @@ final class SipManager: ObservableObject {
 
     func answer() { callKit.requestAnswer() }
 
+    private static func describe(_ code: Int) -> String {
+        switch code {
+        case 403: return "Forbidden"
+        case 404: return "Not found (user isn't signed in)"
+        case 408: return "Timed out"
+        case 480: return "Unavailable (user offline)"
+        case 486: return "Busy"
+        case 487: return "Cancelled"
+        case 488: return "Incompatible audio settings"
+        case 603: return "Declined"
+        default: return "Call failed"
+        }
+    }
+
     func reportProblem(_ text: String) {
         DispatchQueue.main.async { self.lastCallError = text }
     }
@@ -202,7 +216,8 @@ final class SipManager: ObservableObject {
             case .End, .Error:
                 self.phase = .ended
                 if let info = call.errorInfo, info.protocolCode >= 300 {
-                    self.lastCallError = "\(info.protocolCode) \(info.phrase)"
+                    let phrase = (info.phrase ?? "").isEmpty ? Self.describe(info.protocolCode) : info.phrase!
+                    self.lastCallError = "\(info.protocolCode) \(phrase)"
                 } else if state == .Error {
                     self.lastCallError = message.isEmpty ? "Call failed" : message
                 }
