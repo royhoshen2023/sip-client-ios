@@ -17,6 +17,8 @@ final class SipManager: ObservableObject {
     @Published private(set) var remoteParty = ""
     @Published private(set) var isMuted = false
     @Published private(set) var isSpeakerOn = false
+    /// Why the last call failed (SIP status code and reason), shown on the keypad screen.
+    @Published private(set) var lastCallError: String?
     @Published var settings = AccountSettings.load()
 
     private(set) var core: Core!
@@ -180,12 +182,21 @@ final class SipManager: ObservableObject {
             switch state {
             case .PushIncomingReceived, .IncomingReceived:
                 self.phase = .incoming; self.remoteParty = remote
-            case .OutgoingInit, .OutgoingProgress, .OutgoingRinging:
+            case .OutgoingInit:
+                self.lastCallError = nil
+                self.phase = .outgoing; self.remoteParty = remote
+            case .OutgoingProgress, .OutgoingRinging:
                 self.phase = .outgoing; self.remoteParty = remote
             case .Connected, .StreamsRunning:
                 self.phase = .active
             case .End, .Error:
                 self.phase = .ended
+                if let info = call.errorInfo, info.protocolCode >= 300 {
+                    self.lastCallError = "\(info.protocolCode) \(info.phrase)"
+                } else if state == .Error {
+                    self.lastCallError = message.isEmpty ? "Call failed" : message
+                }
+                NSLog("SipPhone call ended: state=\(state) message=\(message) error=\(self.lastCallError ?? "-")")
             case .Released:
                 if self.core.callsNb == 0 {
                     self.phase = .idle; self.isMuted = false; self.isSpeakerOn = false

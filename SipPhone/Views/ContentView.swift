@@ -58,6 +58,10 @@ struct DialerView: View {
     var body: some View {
         VStack(spacing: 20) {
             Text(sip.registrationText).font(.footnote).foregroundStyle(.secondary).padding(.top)
+            if let error = sip.lastCallError {
+                Label("Last call failed: \(error)", systemImage: "exclamationmark.triangle")
+                    .font(.footnote).foregroundStyle(.red)
+            }
             TextField("Extension, sip:uri or IP", text: $number)
                 .font(.title).multilineTextAlignment(.center)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
