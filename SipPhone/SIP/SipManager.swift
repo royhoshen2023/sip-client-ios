@@ -34,7 +34,11 @@ final class SipManager: ObservableObject {
         guard !started else { return }
         started = true
 
+        #if DEBUG
+        LoggingService.Instance.logLevel = .Message   // includes full SIP messages in Xcode's console
+        #else
         LoggingService.Instance.logLevel = .Warning
+        #endif
         core = try! Factory.Instance.createCore(configPath: "", factoryConfigPath: "", systemContext: nil)
 
         // CallKit owns the audio session; linphone only (de)activates it when told to.
