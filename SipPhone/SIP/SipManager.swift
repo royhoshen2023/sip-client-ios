@@ -41,6 +41,9 @@ final class SipManager: ObservableObject {
         // in the REGISTER Contact header (needs a push-capable proxy such as Flexisip).
         core.pushNotificationEnabled = true
         core.ringDuringIncomingEarlyMedia = false
+        // Use IPv4. Many PBXs (e.g. 3CX) only recognise IPv4 LAN subnets and treat
+        // IPv6 sources as WAN, rejecting the REGISTER.
+        core.ipv6Enabled = false
 
         coreDelegate = CoreDelegateStub(
             onCallStateChanged: { [weak self] _, call, state, message in
