@@ -1,0 +1,37 @@
+name: SipPhone
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  linphone:
+    url: https://gitlab.linphone.org/BC/public/linphone-sdk-swift-ios.git
+    from: "5.3.0"
+targets:
+  SipPhone:
+    type: application
+    platform: iOS
+    sources: [SipPhone]
+    dependencies:
+      - package: linphone
+        product: linphonesw
+      - sdk: CallKit.framework
+      - sdk: PushKit.framework
+    info:
+      path: SipPhone/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: SipPhone
+        UILaunchScreen: {}
+        NSMicrophoneUsageDescription: "SipPhone needs the microphone to talk on calls."
+        NSLocalNetworkUsageDescription: "SipPhone talks to SIP phones and PBXs on your local network."
+        UIBackgroundModes: [voip, audio, remote-notification]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    entitlements:
+      path: SipPhone/Resources/SipPhone.entitlements
+      properties:
+        aps-environment: development
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.sipphone
+        DEVELOPMENT_TEAM: ""   # set your Apple team ID
+        SWIFT_VERSION: "5.9"

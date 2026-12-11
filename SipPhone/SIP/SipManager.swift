@@ -1,0 +1,200 @@
+import Foundation
+import AVFAudio
+import linphonesw
+
+enum CallPhase: Equatable {
+    case idle, incoming, outgoing, active, ended
+}
+
+/// Owns the linphone SIP core: registration, placing / receiving calls, and in-call controls.
+/// The UI and CallKit both drive calls through this object.
+final class SipManager: ObservableObject {
+    static let shared = SipManager()
+
+    @Published private(set) var registrationText = "Not registered"
+    @Published private(set) var isRegistered = false
+    @Published private(set) var phase: CallPhase = .idle
+    @Published private(set) var remoteParty = ""
+    @Published private(set) var isMuted = false
+    @Published private(set) var isSpeakerOn = false
+    @Published var settings = AccountSettings.load()
+
+    private(set) var core: Core!
+    private var coreDelegate: CoreDelegate!
+    private(set) lazy var callKit = CallKitManager(sip: self)
+    private var started = false
+
+    private init() {}
+
+    // MARK: - Lifecycle
+
+    func start() {
+        guard !started else { return }
+        started = true
+
+        LoggingService.Instance.logLevel = .Warning
+        core = try! Factory.Instance.createCore(configPath: "", factoryConfigPath: "", systemContext: nil)
+
+        // CallKit owns the audio session; linphone only (de)activates it when told to.
+        core.callkitEnabled = true
+        // Lets linphone receive VoIP pushes (PushKit) and send the token to the registrar
+        // in the REGISTER Contact header (needs a push-capable proxy such as Flexisip).
+        core.pushNotificationEnabled = true
+        core.ringDuringIncomingEarlyMedia = false
+
+        coreDelegate = CoreDelegateStub(
+            onCallStateChanged: { [weak self] _, call, state, message in
+                self?.handle(call: call, state: state, message: message)
+            },
+            onAccountRegistrationStateChanged: { [weak self] _, _, state, message in
+                self?.handleRegistration(state: state, message: message)
+            }
+        )
+        core.addDelegate(delegate: coreDelegate)
+
+        _ = callKit // create the CXProvider early so pushes can be reported immediately
+        try? core.start()
+
+        if settings.isComplete { register() }
+    }
+
+    // MARK: - Registration
+
+    func register() {
+        settings.save()
+        guard settings.isComplete else { return }
+        unregister(removeOnly: true)
+
+        do {
+            let s = settings
+            let host = s.domain.split(separator: ":").first.map(String.init) ?? s.domain
+            let auth = try Factory.Instance.createAuthInfo(username: s.username, userid: "", passwd: s.password,
+                                                           ha1: "", realm: "", domain: host)
+            let params = try core.createAccountParams()
+
+            let identity = try Factory.Instance.createAddress(addr: "sip:\(s.username)@\(s.domain)")
+            if !s.displayName.isEmpty { try identity.setDisplayname(newValue: s.displayName) }
+            try params.setIdentityaddress(newValue: identity)
+
+            let server = try Factory.Instance.createAddress(addr: "sip:\(s.domain)")
+            try server.setTransport(newValue: s.transport.linphone)
+            try params.setServeraddress(newValue: server)
+
+            params.registerEnabled = true
+            params.pushNotificationAllowed = true
+            params.remotePushNotificationAllowed = true
+
+            let account = try core.createAccount(params: params)
+            core.addAuthInfo(info: auth)
+            try core.addAccount(account: account)
+            core.defaultAccount = account
+        } catch {
+            registrationText = "Config error: \(error.localizedDescription)"
+        }
+    }
+
+    func unregister(removeOnly: Bool = false) {
+        for account in core.accountList {
+            if !removeOnly, let p = account.params?.clone() {
+                p.registerEnabled = false
+                account.params = p
+            }
+            core.removeAccount(account: account)
+        }
+        core.clearAllAuthInfo()
+        if !removeOnly { isRegistered = false; registrationText = "Not registered" }
+    }
+
+    private func handleRegistration(state: RegistrationState, message: String) {
+        DispatchQueue.main.async {
+            self.isRegistered = state == .Ok
+            switch state {
+            case .Ok: self.registrationText = "Registered"
+            case .Progress, .Refreshing: self.registrationText = "Registering…"
+            case .Failed: self.registrationText = "Failed: \(message)"
+            case .Cleared, .None: self.registrationText = "Not registered"
+            @unknown default: self.registrationText = message
+            }
+        }
+    }
+
+    // MARK: - Calls
+
+    var currentCall: Call? { core.currentCall ?? core.calls.first }
+
+    /// Dial a number/extension through the registrar, or a full SIP URI / IP address
+    /// (e.g. `sip:100@192.168.1.50` or just `192.168.1.50`) to call an IP phone directly.
+    func dial(_ target: String) {
+        let t = target.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty else { return }
+        let uri: String
+        if t.hasPrefix("sip:") || t.hasPrefix("sips:") { uri = t }
+        else if t.contains("@") { uri = "sip:\(t)" }
+        else if t.contains(".") || t.contains(":") { uri = "sip:\(t)" }        // bare IP/host
+        else if settings.isComplete { uri = "sip:\(t)@\(settings.domain)" }
+        else { return }
+        callKit.requestStartCall(handle: uri)
+    }
+
+    /// Called from CallKit's CXStartCallAction.
+    func performOutgoingCall(to uri: String) -> Call? {
+        guard let address = try? Factory.Instance.createAddress(addr: uri),
+              let params = try? core.createCallParams(call: nil) else { return nil }
+        params.mediaEncryption = .None
+        return core.inviteAddressWithParams(addr: address, params: params)
+    }
+
+    func answer() { callKit.requestAnswer() }
+    func hangUp() { callKit.requestEnd() }
+
+    func setMuted(_ muted: Bool) { callKit.requestMute(muted) }
+
+    /// Applied from CallKit's CXSetMutedCallAction (also fires when muting from the system UI).
+    func applyMute(_ muted: Bool) {
+        core.micEnabled = !muted
+        DispatchQueue.main.async { self.isMuted = muted }
+    }
+
+    func toggleSpeaker() {
+        let on = !isSpeakerOn
+        try? AVAudioSession.sharedInstance().overrideOutputAudioPort(on ? .speaker : .none)
+        isSpeakerOn = on
+    }
+
+    /// Send DTMF, e.g. the door-open code on an intercom / door station.
+    func sendDTMF(_ digit: Character) {
+        guard let c = digit.asciiValue else { return }
+        try? currentCall?.sendDtmf(dtmf: CChar(bitPattern: c))
+    }
+
+    private func handle(call: Call, state: Call.State, message: String) {
+        let remote = call.remoteAddress?.displayName ?? call.remoteAddress?.username
+            ?? call.remoteAddress?.asStringUriOnly() ?? "Unknown"
+
+        callKit.callStateChanged(call: call, state: state, remote: remote)
+
+        DispatchQueue.main.async {
+            switch state {
+            case .PushIncomingReceived, .IncomingReceived:
+                self.phase = .incoming; self.remoteParty = remote
+            case .OutgoingInit, .OutgoingProgress, .OutgoingRinging:
+                self.phase = .outgoing; self.remoteParty = remote
+            case .Connected, .StreamsRunning:
+                self.phase = .active
+            case .End, .Error:
+                self.phase = .ended
+            case .Released:
+                if self.core.callsNb == 0 {
+                    self.phase = .idle; self.isMuted = false; self.isSpeakerOn = false
+                }
+            default: break
+            }
+        }
+    }
+}
+
+private extension SipTransport {
+    var linphone: TransportType {
+        switch self { case .udp: return .Udp; case .tcp: return .Tcp; case .tls: return .Tls }
+    }
+}

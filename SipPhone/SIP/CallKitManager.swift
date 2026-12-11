@@ -1,0 +1,181 @@
+import Foundation
+import CallKit
+import AVFAudio
+import linphonesw
+
+/// Bridges SIP calls to CallKit, so incoming calls ring with the native iOS call screen
+/// (lock screen, Home Screen banner, Dynamic Island, CarPlay, Bluetooth headsets) and
+/// can be answered without opening the app.
+final class CallKitManager: NSObject, CXProviderDelegate {
+    private let provider: CXProvider
+    private let controller = CXCallController()
+    private unowned let sip: SipManager
+
+    /// The single call we track (maximumCallGroups = 1).
+    private var callUUID: UUID?
+    private var sipCallId: String?
+    private var pendingAnswer: CXAnswerCallAction?   // user answered before the INVITE arrived (push case)
+
+    init(sip: SipManager) {
+        self.sip = sip
+        let config = CXProviderConfiguration()
+        config.supportsVideo = false
+        config.maximumCallGroups = 1
+        config.maximumCallsPerCallGroup = 1
+        config.supportedHandleTypes = [.generic, .phoneNumber]
+        config.includesCallsInRecents = true
+        // config.iconTemplateImageData = UIImage(named: "CallKitIcon")?.pngData()
+        // config.ringtoneSound = "ringtone.caf"
+        provider = CXProvider(configuration: config)
+        super.init()
+        provider.setDelegate(self, queue: .main)
+    }
+
+    // MARK: - SIP → CallKit
+
+    func callStateChanged(call: Call, state: Call.State, remote: String) {
+        DispatchQueue.main.async { [self] in
+            switch state {
+            case .PushIncomingReceived, .IncomingReceived:
+                reportIncoming(call: call, remote: remote)
+                if state == .IncomingReceived, let answer = pendingAnswer {
+                    accept(call); answer.fulfill(); pendingAnswer = nil
+                }
+            case .OutgoingRinging:
+                if let id = callUUID { provider.reportOutgoingCall(with: id, startedConnectingAt: Date()) }
+            case .Connected:
+                if call.dir == .Outgoing, let id = callUUID {
+                    provider.reportOutgoingCall(with: id, connectedAt: Date())
+                }
+            case .End, .Error, .Released:
+                guard let id = callUUID else { return }
+                let reason: CXCallEndedReason
+                switch call.callLog?.status {
+                case .Missed?: reason = .unanswered
+                case .Declined?: reason = .declinedElsewhere
+                case .AcceptedElsewhere?: reason = .answeredElsewhere
+                default: reason = state == .Error ? .failed : .remoteEnded
+                }
+                provider.reportCall(with: id, endedAt: Date(), reason: reason)
+                reset()
+            default: break
+            }
+        }
+    }
+
+    private func reportIncoming(call: Call, remote: String) {
+        let callId = call.callLog?.callId ?? ""
+        if callUUID != nil, sipCallId == callId { return } // already reported (push, then INVITE)
+
+        let id = UUID()
+        callUUID = id
+        sipCallId = callId
+
+        let update = CXCallUpdate()
+        update.remoteHandle = CXHandle(type: .generic, value: remote)
+        update.localizedCallerName = remote
+        update.hasVideo = false
+        update.supportsDTMF = true
+        update.supportsHolding = false
+        update.supportsGrouping = false
+        update.supportsUngrouping = false
+
+        // iOS requires this to be called for every VoIP push, or it stops delivering them.
+        provider.reportNewIncomingCall(with: id, update: update) { [weak self] error in
+            if let error {
+                NSLog("CallKit rejected incoming call: \(error)")
+                try? call.decline(reason: .Busy)
+                self?.reset()
+            }
+        }
+    }
+
+    private func reset() { callUUID = nil; sipCallId = nil; pendingAnswer = nil }
+
+    private func accept(_ call: Call) {
+        sip.core.configureAudioSession()
+        try? call.accept()
+    }
+
+    // MARK: - App UI → CallKit (all actions go through the system so it stays in sync)
+
+    func requestStartCall(handle: String) {
+        let id = UUID()
+        let action = CXStartCallAction(call: id, handle: CXHandle(type: .generic, value: handle))
+        controller.request(CXTransaction(action: action)) { error in
+            if let error { NSLog("Start call failed: \(error)") }
+        }
+    }
+
+    func requestAnswer() {
+        guard let id = callUUID else { return }
+        controller.request(CXTransaction(action: CXAnswerCallAction(call: id))) { _ in }
+    }
+
+    func requestEnd() {
+        guard let id = callUUID else {
+            try? sip.core.terminateAllCalls(); return
+        }
+        controller.request(CXTransaction(action: CXEndCallAction(call: id))) { _ in }
+    }
+
+    func requestMute(_ muted: Bool) {
+        guard let id = callUUID else { sip.applyMute(muted); return }
+        controller.request(CXTransaction(action: CXSetMutedCallAction(call: id, muted: muted))) { _ in }
+    }
+
+    // MARK: - CXProviderDelegate
+
+    func providerDidReset(_ provider: CXProvider) {
+        try? sip.core.terminateAllCalls()
+        reset()
+    }
+
+    func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
+        guard let call = sip.performOutgoingCall(to: action.handle.value) else { action.fail(); return }
+        callUUID = action.callUUID
+        sipCallId = call.callLog?.callId
+        sip.core.configureAudioSession()
+        provider.reportOutgoingCall(with: action.callUUID, startedConnectingAt: nil)
+        action.fulfill()
+    }
+
+    func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
+        // With push, the user can tap "Accept" before the SIP INVITE has arrived.
+        if let call = sip.currentCall, call.state == .IncomingReceived || call.state == .IncomingEarlyMedia {
+            accept(call)
+            action.fulfill()
+        } else {
+            pendingAnswer = action
+        }
+    }
+
+    func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
+        if let call = sip.currentCall {
+            if call.state == .IncomingReceived || call.state == .PushIncomingReceived {
+                try? call.decline(reason: .Declined)
+            } else {
+                try? call.terminate()
+            }
+        }
+        action.fulfill()
+    }
+
+    func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
+        sip.applyMute(action.isMuted)
+        action.fulfill()
+    }
+
+    func provider(_ provider: CXProvider, perform action: CXPlayDTMFCallAction) {
+        action.digits.forEach { sip.sendDTMF($0) }
+        action.fulfill()
+    }
+
+    func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
+        sip.core.activateAudioSession(actived: true)
+    }
+
+    func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
+        sip.core.activateAudioSession(actived: false)
+    }
+}
