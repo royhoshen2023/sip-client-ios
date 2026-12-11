@@ -172,10 +172,10 @@ final class CallKitManager: NSObject, CXProviderDelegate {
     }
 
     func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
-        sip.core.activateAudioSession(actived: true)
+        sip.core.activateAudioSession(activated: true)
     }
 
     func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
-        sip.core.activateAudioSession(actived: false)
+        sip.core.activateAudioSession(activated: false)
     }
 }
