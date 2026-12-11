@@ -154,6 +154,10 @@ final class SipManager: ObservableObject {
     }
 
     func answer() { callKit.requestAnswer() }
+
+    func reportProblem(_ text: String) {
+        DispatchQueue.main.async { self.lastCallError = text }
+    }
     func hangUp() { callKit.requestEnd() }
 
     func setMuted(_ muted: Bool) { callKit.requestMute(muted) }
@@ -185,6 +189,7 @@ final class SipManager: ObservableObject {
         DispatchQueue.main.async {
             switch state {
             case .PushIncomingReceived, .IncomingReceived:
+                if self.phase != .incoming { self.lastCallError = nil }
                 self.phase = .incoming; self.remoteParty = remote
             case .OutgoingInit:
                 self.lastCallError = nil

@@ -102,6 +102,9 @@ struct InCallView: View {
             Spacer()
             Text(sip.remoteParty).font(.largeTitle).bold()
             Text(status).foregroundStyle(.secondary)
+            if let problem = sip.lastCallError {
+                Text(problem).font(.footnote).foregroundStyle(.orange).multilineTextAlignment(.center)
+            }
             Spacer()
             if showKeypad {
                 KeypadGrid(keys: ["1","2","3","4","5","6","7","8","9","*","0","#"]) { sip.sendDTMF(Character($0)) }

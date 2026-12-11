@@ -82,10 +82,24 @@ final class CallKitManager: NSObject, CXProviderDelegate {
 
         // iOS requires this to be called for every VoIP push, or it stops delivering them.
         provider.reportNewIncomingCall(with: id, update: update) { [weak self] error in
-            if let error {
-                NSLog("CallKit rejected incoming call: \(error)")
-                try? call.decline(reason: .Busy)
-                self?.reset()
+            guard let self, let error else { return }
+            let code = (error as? CXErrorCodeIncomingCallError)?.code
+            let why: String
+            switch code {
+            case .filteredByDoNotDisturb?: why = "Do Not Disturb / Focus is on"
+            case .filteredByBlockList?: why = "caller is blocked"
+            case .callUUIDAlreadyExists?: why = "duplicate call"
+            case .unentitled?: why = "app isn't allowed to report calls (check VoIP background mode)"
+            default: why = error.localizedDescription
+            }
+            NSLog("SipPhone: CallKit refused the incoming call: \(why) [\(error)]")
+            self.callUUID = nil   // no system call screen for this call
+            if code == .filteredByBlockList {
+                try? call.decline(reason: .Declined)
+                self.reset()
+            } else {
+                // Keep the call alive and let the in-app screen ring instead.
+                self.sip.reportProblem("CallKit: \(why) – answer in the app")
             }
         }
     }
@@ -109,7 +123,11 @@ final class CallKitManager: NSObject, CXProviderDelegate {
     }
 
     func requestAnswer() {
-        guard let id = callUUID else { return }
+        guard let id = callUUID else {
+            // Call isn't in CallKit (it refused it): answer directly.
+            if let call = sip.currentCall { accept(call) }
+            return
+        }
         controller.request(CXTransaction(action: CXAnswerCallAction(call: id))) { _ in }
     }
 
