@@ -81,6 +81,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
         update.supportsUngrouping = false
 
         // iOS requires this to be called for every VoIP push, or it stops delivering them.
+        NSLog("SipPhone: reporting incoming call from \(remote) to CallKit")
         provider.reportNewIncomingCall(with: id, update: update) { [weak self] error in
             guard let self, let error else { return }
             let code = (error as? CXErrorCodeIncomingCallError)?.code

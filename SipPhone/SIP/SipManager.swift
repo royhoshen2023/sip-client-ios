@@ -184,6 +184,7 @@ final class SipManager: ObservableObject {
         let remote = call.remoteAddress?.displayName ?? call.remoteAddress?.username
             ?? call.remoteAddress?.asStringUriOnly() ?? "Unknown"
 
+        NSLog("SipPhone: call state -> \(state) (\(message)) dir=\(call.dir) reason=\(call.reason)")
         callKit.callStateChanged(call: call, state: state, remote: remote)
 
         DispatchQueue.main.async {
