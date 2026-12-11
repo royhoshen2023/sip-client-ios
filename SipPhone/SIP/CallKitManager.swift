@@ -102,8 +102,9 @@ final class CallKitManager: NSObject, CXProviderDelegate {
     func requestStartCall(handle: String) {
         let id = UUID()
         let action = CXStartCallAction(call: id, handle: CXHandle(type: .generic, value: handle))
+        NSLog("SipPhone: requesting CallKit outgoing call to \(handle)")
         controller.request(CXTransaction(action: action)) { error in
-            if let error { NSLog("Start call failed: \(error)") }
+            if let error { NSLog("SipPhone: CallKit refused the outgoing call: \(error)") }
         }
     }
 
@@ -113,6 +114,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
     }
 
     func requestEnd() {
+        NSLog("SipPhone: hang-up tapped in the app")
         guard let id = callUUID else {
             try? sip.core.terminateAllCalls(); return
         }
@@ -127,6 +129,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
     // MARK: - CXProviderDelegate
 
     func providerDidReset(_ provider: CXProvider) {
+        NSLog("SipPhone: CallKit provider reset - ending all calls")
         try? sip.core.terminateAllCalls()
         reset()
     }
@@ -151,6 +154,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
     }
 
     func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
+        NSLog("SipPhone: CallKit asked to end the call (hang-up button, lock screen or headset)")
         if let call = sip.currentCall {
             if call.state == .IncomingReceived || call.state == .PushIncomingReceived {
                 try? call.decline(reason: .Declined)
