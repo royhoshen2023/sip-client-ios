@@ -42,7 +42,7 @@ final class SipManager: ObservableObject {
         core = try! Factory.Instance.createCore(configPath: "", factoryConfigPath: "", systemContext: nil)
 
         // CallKit owns the audio session; linphone only (de)activates it when told to.
-        core.callkitEnabled = true
+        core.callkitEnabled = CallKitManager.isAvailable   // false in the Simulator: linphone rings and manages audio itself
         // Lets linphone receive VoIP pushes (PushKit) and send the token to the registrar
         // in the REGISTER Contact header (needs a push-capable proxy such as Flexisip).
         core.pushNotificationEnabled = true

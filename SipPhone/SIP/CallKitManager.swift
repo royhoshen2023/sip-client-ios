@@ -7,6 +7,16 @@ import linphonesw
 /// (lock screen, Home Screen banner, Dynamic Island, CarPlay, Bluetooth headsets) and
 /// can be answered without opening the app.
 final class CallKitManager: NSObject, CXProviderDelegate {
+    /// The Simulator can't show the system call UI, and CallKit there ends calls right away.
+    /// In the Simulator calls are handled entirely inside the app instead.
+    static let isAvailable: Bool = {
+        #if targetEnvironment(simulator)
+        return false
+        #else
+        return true
+        #endif
+    }()
+
     private let provider: CXProvider
     private let controller = CXCallController()
     private unowned let sip: SipManager
@@ -34,6 +44,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
     // MARK: - SIP → CallKit
 
     func callStateChanged(call: Call, state: Call.State, remote: String) {
+        guard Self.isAvailable else { return }
         DispatchQueue.main.async { [self] in
             switch state {
             case .PushIncomingReceived, .IncomingReceived:
@@ -115,6 +126,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
     // MARK: - App UI → CallKit (all actions go through the system so it stays in sync)
 
     func requestStartCall(handle: String) {
+        guard Self.isAvailable else { _ = sip.performOutgoingCall(to: handle); return }
         let id = UUID()
         let action = CXStartCallAction(call: id, handle: CXHandle(type: .generic, value: handle))
         NSLog("SipPhone: requesting CallKit outgoing call to \(handle)")
@@ -124,7 +136,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
     }
 
     func requestAnswer() {
-        guard let id = callUUID else {
+        guard Self.isAvailable, let id = callUUID else {
             // Call isn't in CallKit (it refused it): answer directly.
             if let call = sip.currentCall { accept(call) }
             return
@@ -134,14 +146,14 @@ final class CallKitManager: NSObject, CXProviderDelegate {
 
     func requestEnd() {
         NSLog("SipPhone: hang-up tapped in the app")
-        guard let id = callUUID else {
+        guard Self.isAvailable, let id = callUUID else {
             try? sip.core.terminateAllCalls(); return
         }
         controller.request(CXTransaction(action: CXEndCallAction(call: id))) { _ in }
     }
 
     func requestMute(_ muted: Bool) {
-        guard let id = callUUID else { sip.applyMute(muted); return }
+        guard Self.isAvailable, let id = callUUID else { sip.applyMute(muted); return }
         controller.request(CXTransaction(action: CXSetMutedCallAction(call: id, muted: muted))) { _ in }
     }
 
