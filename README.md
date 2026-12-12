@@ -16,9 +16,19 @@ brew install xcodegen
 cd SipPhone && xcodegen generate && open SipPhone.xcodeproj
 ```
 
-1. In `project.yml`, set `DEVELOPMENT_TEAM` and a unique `PRODUCT_BUNDLE_IDENTIFIER`, then run `xcodegen generate` again.
-2. In Signing & Capabilities, check that **Push Notifications** and **Background Modes → Voice over IP and Audio** are on.
-3. Run the app on the device, open **Account**, enter your extension, password and server, then tap **Save & register**.
+1. Create `Config/Local.xcconfig` (it isn't committed) with your Apple team ID, which you can see in
+   Xcode under Settings → Accounts:
+   ```
+   DEVELOPMENT_TEAM = ABCDE12345
+   ```
+   If Xcode says the bundle identifier is taken, also add `PRODUCT_BUNDLE_IDENTIFIER = com.yourname.sipphone`.
+2. Run `xcodegen generate`, open the project and run it on the iPhone.
+3. The first time, on the iPhone turn on **Settings → Privacy & Security → Developer Mode** (it restarts), and
+   trust your Apple ID under **Settings → General → VPN & Device Management**.
+4. In the app, open **Account**, enter your extension, password and server, then tap **Save & register**.
+
+Push Notifications (needed to ring while the app is closed) are off by default, because free Apple accounts
+can't sign apps that use them. With a paid developer account, re-enable the entitlement in `project.yml`.
 
 ## How calls reach the phone
 

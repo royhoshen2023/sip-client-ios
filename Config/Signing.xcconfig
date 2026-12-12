@@ -1,0 +1,6 @@
+// Signing settings. Put your own team in Config/Local.xcconfig (not committed):
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   PRODUCT_BUNDLE_IDENTIFIER = com.yourname.sipphone
+CODE_SIGN_STYLE = Automatic
+PRODUCT_BUNDLE_IDENTIFIER = com.royhoshen2023.sipphone
+#include? "Local.xcconfig"

@@ -1,6 +1,5 @@
 name: SipPhone
 options:
-  bundleIdPrefix: com.example
   deploymentTarget:
     iOS: "16.0"
 packages:
@@ -26,12 +25,15 @@ targets:
         NSLocalNetworkUsageDescription: "SipPhone talks to SIP phones and PBXs on your local network."
         UIBackgroundModes: [voip, audio, remote-notification]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-    entitlements:
-      path: SipPhone/Resources/SipPhone.entitlements
-      properties:
-        aps-environment: development
+    # Push Notifications are off by default: free (Personal Team) Apple accounts can't
+    # sign apps that use them. With a paid developer account, add back:
+    #   entitlements:
+    #     path: SipPhone/Resources/SipPhone.entitlements
+    #     properties:
+    #       aps-environment: development
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.sipphone
-        DEVELOPMENT_TEAM: ""   # set your Apple team ID
         SWIFT_VERSION: "5.9"

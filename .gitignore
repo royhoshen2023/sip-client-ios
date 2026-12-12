@@ -3,3 +3,6 @@ xcuserdata/
 DerivedData/
 .DS_Store
 *.zip
+Config/Local.xcconfig
+xcodegen/
+xcodegen.zip
