@@ -47,12 +47,27 @@ For the second case you need a **push-capable SIP proxy** between the IP phone o
 Calling an IP phone directly (dial `192.168.1.50` or `sip:100@192.168.1.50`) works for outgoing calls on the LAN.
 For the IP phone to call the iPhone reliably, both should register with a PBX or proxy as described above.
 
+## MikoPBX: Extensions tab
+
+The **Extensions** tab lists every extension on a MikoPBX server, shows whether it's online, its devices and
+round-trip time, and lets you call it with one tap. It refreshes every 10 seconds while open.
+
+It reads `GET /pbxcore/api/v3/sip:getStatuses` from the MikoPBX REST API, so it needs an API key:
+
+1. In the MikoPBX admin interface, open **API keys** and add a key.
+2. Turn off **full permissions** and give it **read** access to **SIP** only (`/api/v3/sip`). Optionally restrict
+   it to your network.
+3. In the app, open the Extensions tab, tap **Set up**, enter the MikoPBX address (for example
+   `https://192.168.1.10`) and the key. Keep **Accept self-signed certificate** on unless your PBX has a real
+   certificate.
+
 ## Files
 
 - `SIP/SipManager.swift`: linphone core, registration, dialing, mute, speaker and DTMF (for example door-open codes on intercoms)
 - `SIP/CallKitManager.swift`: CallKit provider. It maps SIP call states to CallKit and handles answer, end, mute and DTMF from the system UI, including "answered before the INVITE arrived" after a push
 - `SIP/AccountSettings.swift`: settings, with the password stored in the Keychain
 - `Views/ContentView.swift`: account form, keypad and in-call screen
+- `Views/ExtensionsView.swift`, `MikoPBX/`: the MikoPBX Extensions tab and its REST API client
 
 ## Notes
 

@@ -25,6 +25,9 @@ targets:
         NSLocalNetworkUsageDescription: "SipPhone talks to SIP phones and PBXs on your local network."
         UIBackgroundModes: [voip, audio, remote-notification]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # MikoPBX's web API usually runs on a LAN IP over plain HTTP or a self-signed HTTPS certificate.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
     # Push Notifications are off by default: free (Personal Team) Apple accounts can't
     # sign apps that use them. With a paid developer account, add back:
     #   entitlements:

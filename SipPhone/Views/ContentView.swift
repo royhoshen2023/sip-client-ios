@@ -7,6 +7,7 @@ struct ContentView: View {
         if sip.phase == .idle {
             TabView {
                 DialerView().tabItem { Label("Keypad", systemImage: "circle.grid.3x3.fill") }
+                ExtensionsView().tabItem { Label("Extensions", systemImage: "person.3.fill") }
                 AccountView().tabItem { Label("Account", systemImage: "person.crop.circle") }
             }
         } else {
