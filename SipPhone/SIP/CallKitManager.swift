@@ -1,5 +1,6 @@
 import Foundation
 import CallKit
+import UIKit
 import AVFAudio
 import linphonesw
 
@@ -43,7 +44,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
         config.maximumCallsPerCallGroup = 1
         config.supportedHandleTypes = [.generic, .phoneNumber]
         config.includesCallsInRecents = true
-        // config.iconTemplateImageData = UIImage(named: "CallKitIcon")?.pngData()
+        config.iconTemplateImageData = UIImage(named: "CallKitIcon")?.pngData()   // shown on the iOS call screen
         // config.ringtoneSound = "ringtone.caf"
         provider = CXProvider(configuration: config)
         super.init()

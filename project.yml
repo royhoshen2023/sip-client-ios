@@ -20,6 +20,8 @@ targets:
       path: SipPhone/Resources/Info.plist
       properties:
         CFBundleDisplayName: SipPhone
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         NSMicrophoneUsageDescription: "SipPhone needs the microphone to talk on calls."
         NSLocalNetworkUsageDescription: "SipPhone talks to SIP phones and PBXs on your local network."
@@ -41,3 +43,7 @@ targets:
     settings:
       base:
         SWIFT_VERSION: "5.9"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Raise MARKETING_VERSION for each release and CURRENT_PROJECT_VERSION for every upload.
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"

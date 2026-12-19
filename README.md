@@ -68,6 +68,10 @@ offline or disabled**. Tap the phone button to call one, pull down to reload, or
   host or port), fill in **Account → PBX web address**. Self-signed certificates are accepted for that host only.
 - The MikoPBX firewall must allow the **WEB** service from the phone's network.
 
+## Deploying
+
+See [DEPLOY.md](DEPLOY.md) for TestFlight and App Store. The app icon's source is `design/AppIcon.svg`.
+
 ## Files
 
 - `SIP/SipManager.swift`: linphone core, registration, dialing, mute, speaker and DTMF (for example door-open codes on intercoms)
