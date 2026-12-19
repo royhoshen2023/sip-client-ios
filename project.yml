@@ -23,14 +23,14 @@ targets:
         UILaunchScreen: {}
         NSMicrophoneUsageDescription: "SipPhone needs the microphone to talk on calls."
         NSLocalNetworkUsageDescription: "SipPhone talks to SIP phones and PBXs on your local network."
+        SipPhoneTeamID: $(DEVELOPMENT_TEAM)   # read at runtime for the push parameters sent in REGISTER
         UIBackgroundModes: [voip, audio, remote-notification]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-    # Push Notifications are off by default: free (Personal Team) Apple accounts can't
-    # sign apps that use them. With a paid developer account, add back:
-    #   entitlements:
-    #     path: SipPhone/Resources/SipPhone.entitlements
-    #     properties:
-    #       aps-environment: development
+    # Push Notifications need a paid Apple Developer account (Personal Teams can't sign them).
+    entitlements:
+      path: SipPhone/Resources/SipPhone.entitlements
+      properties:
+        aps-environment: development
     configFiles:
       Debug: Config/Signing.xcconfig
       Release: Config/Signing.xcconfig

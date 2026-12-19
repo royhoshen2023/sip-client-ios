@@ -93,6 +93,18 @@ final class SipManager: ObservableObject {
             params.registerEnabled = true
             params.pushNotificationAllowed = true
             params.remotePushNotificationAllowed = true
+            // Push parameters linphone adds to the REGISTER Contact (RFC 8599: pn-provider,
+            // pn-prid, pn-param). A push server uses them to wake this app through APNs.
+            if let push = params.pushNotificationConfig {
+                if let team = Bundle.main.object(forInfoDictionaryKey: "SipPhoneTeamID") as? String, !team.isEmpty {
+                    push.teamId = team
+                }
+                #if DEBUG
+                push.provider = "apns.dev"   // Xcode builds get sandbox APNs tokens
+                #else
+                push.provider = "apns"
+                #endif
+            }
 
             let account = try core.createAccount(params: params)
             core.addAuthInfo(info: auth)

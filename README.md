@@ -27,8 +27,8 @@ cd SipPhone && xcodegen generate && open SipPhone.xcodeproj
    trust your Apple ID under **Settings → General → VPN & Device Management**.
 4. In the app, open **Account**, enter your extension, password and server, then tap **Save & register**.
 
-Push Notifications (needed to ring while the app is closed) are off by default, because free Apple accounts
-can't sign apps that use them. With a paid developer account, re-enable the entitlement in `project.yml`.
+Push Notifications (needed to ring while the app is closed) are on, which needs a **paid** Apple Developer
+account. With a free account, remove the `entitlements` block from `project.yml` to build.
 
 ## How calls reach the phone
 
