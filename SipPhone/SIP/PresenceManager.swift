@@ -202,9 +202,11 @@ final class PresenceManager: ObservableObject {
     static func parsePidf(_ xml: String) -> ExtensionPresence {
         func firstMatch(_ pattern: String) -> String? {
             guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators]),
-                  let m = re.firstMatch(in: xml, range: NSRange(xml.startIndex..., in: xml)),
-                  let r = Swift.Range(m.range(at: 1), in: xml) else { return nil }
-            return xml[r].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                  let m = re.firstMatch(in: xml, range: NSMakeRange(0, (xml as NSString).length)),
+                  m.range(at: 1).location != NSNotFound else { return nil }
+            // NSString APIs here: linphonesw defines its own `Range` type that shadows Swift's.
+            return (xml as NSString).substring(with: m.range(at: 1))
+                .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         }
         let note = firstMatch(#"<(?:\w+:)?note[^>]*>(.*?)</(?:\w+:)?note>"#) ?? ""
         let basic = firstMatch(#"<(?:\w+:)?basic[^>]*>(.*?)</(?:\w+:)?basic>"#) ?? ""
