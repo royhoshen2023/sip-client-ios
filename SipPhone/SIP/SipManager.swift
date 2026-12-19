@@ -54,6 +54,8 @@ final class SipManager: ObservableObject {
         core.ipv6Enabled = false
         // End a call whose other side vanished without a BYE (lost network, crashed phone).
         core.nortpTimeout = 30
+        // Keep the NAT mapping to the PBX open so it can reach the app (BYE, CANCEL, re-INVITE) mid-call.
+        core.keepAliveEnabled = true
 
         coreDelegate = CoreDelegateStub(
             onCallStateChanged: { [weak self] _, call, state, message in
@@ -96,6 +98,10 @@ final class SipManager: ObservableObject {
             try params.setServeraddress(newValue: server)
 
             params.registerEnabled = true
+            // Send every request through the PBX, including BYE/CANCEL inside a call. Otherwise linphone
+            // sends them to the address in the PBX's Contact header, which is often an external/NAT address
+            // the phone can't reach, so hanging up never reaches the other side.
+            params.outboundProxyEnabled = true
             // Pushes are handled by PushKitManager, not by linphone.
             params.pushNotificationAllowed = false
             params.remotePushNotificationAllowed = false
@@ -234,6 +240,13 @@ final class SipManager: ObservableObject {
         try? currentCall?.sendDtmf(dtmf: CChar(bitPattern: c))
     }
 
+    /// Back to the keypad once no call is still going (calls that have ended don't count).
+    private func returnToIdleIfNoCalls() {
+        let live = core.calls.contains { ![.End, .Released, .Error].contains($0.state) }
+        guard !live, phase == .ended || phase == .active || phase == .outgoing || phase == .incoming else { return }
+        phase = .idle; isMuted = false; isSpeakerOn = false
+    }
+
     private func handle(call: Call, state: Call.State, message: String) {
         let remote = call.remoteAddress?.displayName ?? call.remoteAddress?.username
             ?? call.remoteAddress?.asStringUriOnly() ?? "Unknown"
@@ -262,10 +275,10 @@ final class SipManager: ObservableObject {
                     self.lastCallError = message.isEmpty ? "Call failed" : message
                 }
                 NSLog("SipPhone call ended: state=\(state) message=\(message) error=\(self.lastCallError ?? "-")")
+                // Close the call screen shortly after, even if linphone's Released event comes late or never.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.returnToIdleIfNoCalls() }
             case .Released:
-                if self.core.callsNb == 0 {
-                    self.phase = .idle; self.isMuted = false; self.isSpeakerOn = false
-                }
+                self.returnToIdleIfNoCalls()
             default: break
             }
         }
