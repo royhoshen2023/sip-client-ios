@@ -13,7 +13,7 @@ enum DirectoryError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notConfigured: return "Set up your SIP account first."
-        case .moduleMissing: return "The PBX doesn't offer the extension list. Install and enable the SipPhone push module on MikoPBX."
+        case .moduleMissing: return "Install the SipPhone module on MikoPBX to see all extensions: in the PBX web interface, go to Modules, upload ModuleSipPhonePush.zip and enable it."
         case .unauthorized: return "The PBX rejected your extension or SIP password."
         case .http(let code): return "The PBX returned HTTP \(code)."
         case .badResponse: return "Unexpected answer from the PBX."
@@ -50,10 +50,13 @@ final class ExtensionDirectoryClient: NSObject, URLSessionDelegate {
         default: throw DirectoryError.http(code)
         }
         struct Envelope: Decodable { let result: Bool; let data: [DirectoryEntry] }
-        guard let envelope = try? JSONDecoder().decode(Envelope.self, from: data), envelope.result else {
-            throw DirectoryError.badResponse
+        if let envelope = try? JSONDecoder().decode(Envelope.self, from: data), envelope.result {
+            return envelope.data
         }
-        return envelope.data
+        let snippet = String(decoding: data.prefix(300), as: UTF8.self)
+        NSLog("SipPhone: unexpected extension list reply from \(url): \(snippet)")
+        // Without the SipPhone module, MikoPBX answers this address with its own page or error JSON.
+        throw DirectoryError.moduleMissing
     }
 
     // MikoPBX normally uses a self-signed certificate: trust it, but only for the PBX's own host.
