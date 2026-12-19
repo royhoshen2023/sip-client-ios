@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     @EnvironmentObject var sip: SipManager
@@ -62,34 +63,80 @@ struct AccountView: View {
 
 struct DialerView: View {
     @EnvironmentObject var sip: SipManager
+    @ObservedObject private var history = CallHistory.shared
     @State private var number = ""
-    private let keys = ["1","2","3","4","5","6","7","8","9","*","0","#"]
 
     var body: some View {
-        VStack(spacing: 20) {
-            Text(sip.registrationText).font(.footnote).foregroundStyle(.secondary).padding(.top)
-            if let error = sip.lastCallError {
-                Label("Last call failed: \(error)", systemImage: "exclamationmark.triangle")
-                    .font(.footnote).foregroundStyle(.red)
-            }
-            TextField("Extension, sip:uri or IP", text: $number)
-                .font(.title).multilineTextAlignment(.center)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .padding(.horizontal)
-            KeypadGrid(keys: keys) { number.append($0) }
-            HStack(spacing: 40) {
-                Button { sip.dial(number) } label: {
-                    Image(systemName: "phone.fill").font(.title)
-                        .frame(width: 72, height: 72).background(.green).foregroundStyle(.white).clipShape(Circle())
+        VStack(spacing: 0) {
+            // Registration state and the last call's problem, small at the top.
+            VStack(spacing: 4) {
+                HStack(spacing: 6) {
+                    Circle().fill(sip.isRegistered ? .green : .gray).frame(width: 7, height: 7)
+                    Text(sip.registrationText)
                 }
-                .disabled(number.isEmpty)
+                .font(.caption).foregroundStyle(.secondary)
+                if let error = sip.lastCallError {
+                    Text("Last call failed: \(error)").font(.caption).foregroundStyle(.red)
+                }
+            }
+            .padding(.top, 8)
+
+            Spacer(minLength: 12)
+
+            // The number, large. Tap it to type a sip: address or IP with the keyboard.
+            TextField("", text: $number)
+                .font(.system(size: number.count > 12 ? 30 : 40, weight: .regular))
+                .multilineTextAlignment(.center)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .frame(height: 56)
+                .padding(.horizontal, 24)
+                .accessibilityLabel("Number")
+
+            Spacer(minLength: 20)
+
+            KeypadGrid { key in number.append(key) }
+
+            // Call button, with delete to its right once something is typed.
+            HStack(spacing: 0) {
+                Color.clear.frame(width: KeypadGrid.keySize, height: KeypadGrid.keySize)
+                Button(action: call) {
+                    Image(systemName: "phone.fill")
+                        .font(.system(size: 32))
+                        .foregroundStyle(.white)
+                        .frame(width: KeypadGrid.keySize, height: KeypadGrid.keySize)
+                        .background(Circle().fill(Color(red: 0.12, green: 0.55, blue: 0.24)))
+                }
+                .buttonStyle(KeyPressStyle())
+                .accessibilityLabel(number.isEmpty ? "Redial" : "Call")
+                .padding(.horizontal, KeypadGrid.spacing)
+
                 Button { if !number.isEmpty { number.removeLast() } } label: {
-                    Image(systemName: "delete.left").font(.title2)
+                    Image(systemName: "delete.left.fill")
+                        .font(.system(size: 24))
+                        .foregroundStyle(.secondary)
+                        .frame(width: KeypadGrid.keySize, height: KeypadGrid.keySize)
                 }
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.6).onEnded { _ in number = "" })
+                .opacity(number.isEmpty ? 0 : 1)
                 .disabled(number.isEmpty)
+                .accessibilityLabel("Delete")
             }
-            Spacer()
+            .padding(.top, 20)
+            .padding(.bottom, 24)
         }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// Calls the typed number; with nothing typed, fills in the last number called (like the Phone app).
+    private func call() {
+        if number.isEmpty {
+            if let last = history.records.first(where: { $0.direction == .outgoing }) { number = last.number }
+            return
+        }
+        sip.dial(number)
     }
 }
 
@@ -117,7 +164,7 @@ struct InCallView: View {
             }
             Spacer()
             if showKeypad {
-                KeypadGrid(keys: ["1","2","3","4","5","6","7","8","9","*","0","#"]) { sip.sendDTMF(Character($0)) }
+                KeypadGrid { key in if let c = key.first, key != "+" { sip.sendDTMF(c) } }
             } else if sip.phase == .active {
                 HStack(spacing: 36) {
                     RoundButton(icon: sip.isMuted ? "mic.slash.fill" : "mic.fill", active: sip.isMuted) { sip.setMuted(!sip.isMuted) }
@@ -138,19 +185,81 @@ struct InCallView: View {
     }
 }
 
+/// Phone-style keypad: round keys with the digit and its letters. Hold 0 for +.
 struct KeypadGrid: View {
-    let keys: [String]
+    static let keySize: CGFloat = 80
+    static let spacing: CGFloat = 26
+
     let onTap: (String) -> Void
+
+    private struct Key: Hashable { let digit: String; let letters: String }
+
+    private static let rows: [[Key]] = [
+        [Key(digit: "1", letters: ""), Key(digit: "2", letters: "ABC"), Key(digit: "3", letters: "DEF")],
+        [Key(digit: "4", letters: "GHI"), Key(digit: "5", letters: "JKL"), Key(digit: "6", letters: "MNO")],
+        [Key(digit: "7", letters: "PQRS"), Key(digit: "8", letters: "TUV"), Key(digit: "9", letters: "WXYZ")],
+        [Key(digit: "*", letters: ""), Key(digit: "0", letters: "+"), Key(digit: "#", letters: "")],
+    ]
+
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(80)), count: 3), spacing: 16) {
-            ForEach(keys, id: \.self) { key in
-                Button { onTap(key) } label: {
-                    Text(key).font(.title).frame(width: 72, height: 72)
-                        .background(Color(.secondarySystemBackground)).clipShape(Circle())
+        VStack(spacing: 16) {
+            ForEach(Self.rows.indices, id: \.self) { r in
+                HStack(spacing: Self.spacing) {
+                    ForEach(Self.rows[r], id: \.self) { key in
+                        KeyButton(digit: key.digit, letters: key.letters, onTap: onTap)
+                    }
                 }
-                .buttonStyle(.plain)
             }
         }
+    }
+}
+
+private struct KeyButton: View {
+    let digit: String
+    let letters: String
+    let onTap: (String) -> Void
+    @State private var longPressed = false
+
+    var body: some View {
+        Button {
+            if longPressed { longPressed = false; return }
+            tapped(digit)
+        } label: {
+            VStack(spacing: -2) {
+                Text(digit)
+                    .font(.system(size: digit == "*" ? 40 : 36, weight: .regular))
+                    .offset(y: digit == "*" ? 6 : 0)
+                if !letters.isEmpty {
+                    Text(letters)
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(2)
+                }
+            }
+            .foregroundStyle(.primary)
+            .frame(width: KeypadGrid.keySize, height: KeypadGrid.keySize)
+            .background(Circle().fill(Color(.systemGray5)))
+        }
+        .buttonStyle(KeyPressStyle())
+        .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+            guard digit == "0" else { return }
+            longPressed = true
+            tapped("+")
+        })
+        .accessibilityLabel(digit == "*" ? "star" : digit == "#" ? "pound" : digit)
+    }
+
+    private func tapped(_ key: String) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        onTap(key)
+    }
+}
+
+/// Keys light up while pressed, like the Phone app.
+struct KeyPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .brightness(configuration.isPressed ? 0.25 : 0)
+            .animation(.easeOut(duration: configuration.isPressed ? 0 : 0.25), value: configuration.isPressed)
     }
 }
 
