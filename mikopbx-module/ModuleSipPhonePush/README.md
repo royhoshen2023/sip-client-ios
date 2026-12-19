@@ -1,0 +1,48 @@
+# ModuleSipPhonePush for MikoPBX
+
+Wakes the **SipPhone** iOS app with an Apple VoIP push when its extension is called, so calls ring on the
+lock screen and Home Screen even when the app is closed.
+
+## How it works
+
+1. The app registers with MikoPBX and puts its push token in the REGISTER Contact (RFC 8599:
+   `pn-provider`, `pn-prid`, `pn-param`). Asterisk keeps that Contact.
+2. Every minute the module remembers those tokens, so they survive after a suspended app's
+   registration expires.
+3. When an extension is dialed (`[internal-users]`, just before MikoPBX's busy check and Dial), the
+   module sends a VoIP push to each of its devices with a token, plays ringing to the caller and waits
+   until the phone registers again (at most the configured number of seconds, default 10).
+4. MikoPBX then dials the extension as usual, now reaching the woken app. The app has already shown
+   the iOS call screen when the push arrived and attaches the call to it.
+
+Extensions without the app are not affected: no token, no push, no wait. Extensions already on a
+call or ringing are not pushed.
+
+## Requirements
+
+- MikoPBX 2024.1 or later, reachable by the iPhone (Wi-Fi or internet).
+- MikoPBX must be able to reach Apple: `api.push.apple.com` and `api.sandbox.push.apple.com` on
+  port 443 (outgoing).
+- A paid Apple Developer account and an **APNs auth key**: in the Apple Developer site, open
+  **Certificates, Identifiers & Profiles → Keys**, add a key with **Apple Push Notifications service
+  (APNs)** enabled and download the `.p8` file (you can download it only once).
+
+## Install
+
+1. Build the zip (or use the one attached to the release):
+   ```bash
+   ./mikopbx-module/build.sh
+   ```
+2. In MikoPBX open **Modules → Install from file** and upload `ModuleSipPhonePush.zip`, then enable it.
+3. Open the module's page and enter your **Team ID**, the key's **Key ID**, and paste the contents of the
+   `.p8` file. Save.
+4. Open the SipPhone app on the iPhone and register. Within a minute the device appears under
+   **Devices with push enabled**.
+
+## Troubleshooting
+
+MikoPBX's system log (**System → System logs**, file `messages`) has lines tagged `ModuleSipPhonePush`:
+- `APNs rejected push … BadDeviceToken`: the build type and APNs environment don't match. Xcode builds
+  use the sandbox; TestFlight and App Store builds use production. The app tells the module which.
+- `APNs key error`: the Team ID, Key ID or `.p8` contents are wrong.
+- `libcurl has no HTTP/2 support`: the PBX's curl can't talk to APNs.

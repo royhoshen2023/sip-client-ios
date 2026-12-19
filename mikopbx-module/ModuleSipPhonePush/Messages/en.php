@@ -1,0 +1,23 @@
+<?php
+return [
+    'repModuleSipPhonePush'                 => 'SipPhone push - %represent%',
+    'mo_ModuleModuleSipPhonePush'           => 'SipPhone push',
+    'BreadcrumbModuleSipPhonePush'          => 'SipPhone push',
+    'SubHeaderModuleSipPhonePush'           => 'Wake the SipPhone iOS app for incoming calls',
+    'module_sipphonepush_Intro'             => 'When an extension is called, this module sends an Apple VoIP push to its SipPhone app, waits for the app to wake up and register, and then lets the call ring. Phones without the app are not affected.',
+    'module_sipphonepush_ApnsHeader'        => 'Apple Push Notification service key',
+    'module_sipphonepush_TeamId'            => 'Team ID (Apple Developer account → Membership)',
+    'module_sipphonepush_KeyId'             => 'Key ID (Certificates, Identifiers & Profiles → Keys)',
+    'module_sipphonepush_AuthKey'           => 'Auth key: paste the contents of the AuthKey_XXXXXXXXXX.p8 file',
+    'module_sipphonepush_AuthKeyStored'     => 'A key is stored. Leave this empty to keep it.',
+    'module_sipphonepush_WaitSeconds'       => 'Seconds to wait for the phone to wake up (3–30)',
+    'module_sipphonepush_DevicesHeader'     => 'Devices with push enabled',
+    'module_sipphonepush_NoDevices'         => 'No devices yet. They appear here within a minute of the app registering.',
+    'module_sipphonepush_ColExtension'      => 'Extension',
+    'module_sipphonepush_ColApp'            => 'App',
+    'module_sipphonepush_ColToken'          => 'Token',
+    'module_sipphonepush_ColSeen'           => 'Last seen',
+    'module_sipphonepush_ValidateTeamId'    => 'The Team ID has 10 letters and digits',
+    'module_sipphonepush_ValidateKeyId'     => 'The Key ID has 10 letters and digits',
+    'module_sipphonepush_ValidateWait'      => 'Enter a number from 3 to 30',
+];

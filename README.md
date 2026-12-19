@@ -47,6 +47,14 @@ For the second case you need a **push-capable SIP proxy** between the IP phone o
 Calling an IP phone directly (dial `192.168.1.50` or `sip:100@192.168.1.50`) works for outgoing calls on the LAN.
 For the IP phone to call the iPhone reliably, both should register with a PBX or proxy as described above.
 
+## Ringing while the app is closed (MikoPBX push module)
+
+`mikopbx-module/ModuleSipPhonePush` is a MikoPBX module that wakes the app with an Apple VoIP push
+when its extension is called. The app sends its push token to the PBX in its registration, shows the
+iOS call screen as soon as the push arrives, and attaches the SIP call to it when it comes in. See
+[the module's README](mikopbx-module/ModuleSipPhonePush/README.md) for setup. It needs a paid Apple
+Developer account and an APNs auth key (`.p8`).
+
 ## Extensions tab (live status)
 
 The **Extensions** tab shows whether chosen extensions are **free, ringing, on a call, on hold or offline**,
@@ -64,6 +72,8 @@ Asterisk-based PBXs. SIP can't list a PBX's extensions, so add the ones you want
 - `SIP/AccountSettings.swift`: settings, with the password stored in the Keychain
 - `Views/ContentView.swift`: account form, keypad and in-call screen
 - `SIP/PresenceManager.swift`, `Views/ExtensionsView.swift`: the Extensions tab (SIP presence subscriptions)
+- `SIP/PushKitManager.swift`: receives VoIP pushes and hands them to CallKit
+- `mikopbx-module/`: the MikoPBX push module and `build.sh` to package it
 
 ## Notes
 

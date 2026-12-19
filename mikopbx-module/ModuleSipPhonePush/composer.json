@@ -1,0 +1,11 @@
+{
+  "name": "sipphone/modulesipphonepush",
+  "description": "Wakes the SipPhone iOS app with Apple VoIP push notifications for incoming calls",
+  "type": "application",
+  "license": "GPL-3.0-or-later",
+  "autoload": {
+    "psr-4": {
+      "Modules\\ModuleSipPhonePush\\": "/"
+    }
+  }
+}

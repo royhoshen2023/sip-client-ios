@@ -24,6 +24,8 @@ final class SipManager: ObservableObject {
     private(set) var core: Core!
     private var coreDelegate: CoreDelegate!
     private(set) lazy var callKit = CallKitManager(sip: self)
+    private var pushKit: PushKitManager?
+    private var pushToken: String?
     private var started = false
 
     private init() {}
@@ -45,7 +47,7 @@ final class SipManager: ObservableObject {
         core.callkitEnabled = CallKitManager.isAvailable   // false in the Simulator: linphone rings and manages audio itself
         // Lets linphone receive VoIP pushes (PushKit) and send the token to the registrar
         // in the REGISTER Contact header (needs a push-capable proxy such as Flexisip).
-        core.pushNotificationEnabled = true
+        core.pushNotificationEnabled = false   // PushKitManager owns PushKit
         core.ringDuringIncomingEarlyMedia = false
         // Use IPv4. Many PBXs (e.g. 3CX) only recognise IPv4 LAN subnets and treat
         // IPv6 sources as WAN, rejecting the REGISTER.
@@ -63,6 +65,7 @@ final class SipManager: ObservableObject {
         PresenceManager.shared.attach(core: core)   // extension status for the Extensions tab
 
         _ = callKit // create the CXProvider early so pushes can be reported immediately
+        if CallKitManager.isAvailable { pushKit = PushKitManager(sip: self) }
         try? core.start()
 
         if settings.isComplete { register() }
@@ -91,20 +94,11 @@ final class SipManager: ObservableObject {
             try params.setServeraddress(newValue: server)
 
             params.registerEnabled = true
-            params.pushNotificationAllowed = true
-            params.remotePushNotificationAllowed = true
-            // Push parameters linphone adds to the REGISTER Contact (RFC 8599: pn-provider,
-            // pn-prid, pn-param). A push server uses them to wake this app through APNs.
-            if let push = params.pushNotificationConfig {
-                if let team = Bundle.main.object(forInfoDictionaryKey: "SipPhoneTeamID") as? String, !team.isEmpty {
-                    push.teamId = team
-                }
-                #if DEBUG
-                push.provider = "apns.dev"   // Xcode builds get sandbox APNs tokens
-                #else
-                push.provider = "apns"
-                #endif
-            }
+            // Pushes are handled by PushKitManager, not by linphone.
+            params.pushNotificationAllowed = false
+            params.remotePushNotificationAllowed = false
+            // RFC 8599 push parameters for the PBX push module (see mikopbx-module/).
+            params.contactUriParameters = pushContactParameters ?? ""
 
             let account = try core.createAccount(params: params)
             core.addAuthInfo(info: auth)
@@ -138,6 +132,37 @@ final class SipManager: ObservableObject {
             @unknown default: self.registrationText = message
             }
         }
+    }
+
+    // MARK: - Push
+
+    /// `pn-provider=apns.dev;pn-prid=<token>:voip;pn-param=<TEAM>.<bundle id>.voip`, or nil without a token.
+    private var pushContactParameters: String? {
+        guard let token = pushToken, let bundle = Bundle.main.bundleIdentifier else { return nil }
+        let team = (Bundle.main.object(forInfoDictionaryKey: "SipPhoneTeamID") as? String) ?? ""
+        #if DEBUG
+        let provider = "apns.dev"   // Xcode builds get sandbox APNs tokens
+        #else
+        let provider = "apns"
+        #endif
+        let param = team.isEmpty ? "\(bundle).voip" : "\(team).\(bundle).voip"
+        return "pn-provider=\(provider);pn-prid=\(token):voip;pn-param=\(param)"
+    }
+
+    /// Called by PushKitManager when iOS gives (or revokes) the VoIP push token.
+    func setPushToken(_ token: String?) {
+        guard token != pushToken else { return }
+        pushToken = token
+        NSLog("SipPhone: VoIP push token \(token == nil ? "removed" : "received")")
+        // Re-register with the new Contact parameters so the PBX learns the token.
+        guard let account = core.defaultAccount, let params = account.params?.clone() else { return }
+        params.contactUriParameters = pushContactParameters ?? ""
+        account.params = params
+    }
+
+    /// A VoIP push arrived: register right away so the PBX sees the app is awake and dials it.
+    func wakeForPush() {
+        core.refreshRegisters()
     }
 
     // MARK: - Calls

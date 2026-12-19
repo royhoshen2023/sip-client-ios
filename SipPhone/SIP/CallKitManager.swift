@@ -26,6 +26,13 @@ final class CallKitManager: NSObject, CXProviderDelegate {
     private var sipCallId: String?
     private var pendingAnswer: CXAnswerCallAction?   // user answered before the INVITE arrived (push case)
 
+    // Push flow: a VoIP push is reported to CallKit at once; the SIP INVITE follows a moment later
+    // and is matched to that CallKit call instead of being reported again.
+    private var awaitingInvite = false
+    private var declineNextInviteUntil: Date?        // user declined on the push screen before the INVITE
+    private var pushTimeout: DispatchWorkItem?
+    private static let inviteWait: TimeInterval = 25
+
     init(sip: SipManager) {
         self.sip = sip
         let config = CXProviderConfiguration()
@@ -76,7 +83,27 @@ final class CallKitManager: NSObject, CXProviderDelegate {
 
     private func reportIncoming(call: Call, remote: String) {
         let callId = call.callLog?.callId ?? ""
-        if callUUID != nil, sipCallId == callId { return } // already reported (push, then INVITE)
+        if callUUID != nil, sipCallId == callId { return } // already reported
+
+        if let until = declineNextInviteUntil, until > Date() {
+            // The user already declined this call on the push screen.
+            declineNextInviteUntil = nil
+            try? call.decline(reason: .Declined)
+            return
+        }
+
+        if awaitingInvite, let id = callUUID {
+            // The INVITE for the call we showed from a push: attach it to that CallKit call.
+            NSLog("SipPhone: INVITE matched to pushed call")
+            awaitingInvite = false
+            pushTimeout?.cancel()
+            sipCallId = callId
+            let update = CXCallUpdate()
+            update.remoteHandle = CXHandle(type: .generic, value: remote)
+            update.localizedCallerName = remote
+            provider.reportCall(with: id, updated: update)
+            return
+        }
 
         let id = UUID()
         callUUID = id
@@ -116,7 +143,58 @@ final class CallKitManager: NSObject, CXProviderDelegate {
         }
     }
 
-    private func reset() { callUUID = nil; sipCallId = nil; pendingAnswer = nil }
+    private func reset() {
+        callUUID = nil; sipCallId = nil; pendingAnswer = nil
+        awaitingInvite = false
+        pushTimeout?.cancel(); pushTimeout = nil
+    }
+
+    // MARK: - VoIP push → CallKit
+
+    /// Must be called from PushKit's incoming-push callback: iOS requires every VoIP push
+    /// to be reported as a call immediately, or it stops delivering pushes to the app.
+    func reportPushedCall(caller: String, callerName: String, completion: @escaping () -> Void) {
+        let id = UUID()
+        let update = CXCallUpdate()
+        update.remoteHandle = CXHandle(type: .generic, value: caller)
+        update.localizedCallerName = callerName
+        update.hasVideo = false
+        update.supportsDTMF = true
+        update.supportsHolding = false
+        update.supportsGrouping = false
+        update.supportsUngrouping = false
+
+        guard callUUID == nil else {
+            // Already on a call: report the push and end it straight away, as iOS requires.
+            provider.reportNewIncomingCall(with: id, update: update) { [weak self] _ in
+                self?.provider.reportCall(with: id, endedAt: nil, reason: .unanswered)
+                completion()
+            }
+            return
+        }
+
+        NSLog("SipPhone: VoIP push for a call from \(caller), waiting for the INVITE")
+        callUUID = id
+        sipCallId = nil
+        awaitingInvite = true
+        provider.reportNewIncomingCall(with: id, update: update) { [weak self] error in
+            if let error {
+                NSLog("SipPhone: CallKit refused the pushed call: \(error)")
+                self?.reset()
+            }
+            completion()
+        }
+
+        // If no INVITE arrives (caller hung up while the phone was waking), stop ringing.
+        let timeout = DispatchWorkItem { [weak self] in
+            guard let self, self.awaitingInvite, self.callUUID == id else { return }
+            NSLog("SipPhone: no INVITE after push, ending the call screen")
+            self.provider.reportCall(with: id, endedAt: Date(), reason: .unanswered)
+            self.reset()
+        }
+        pushTimeout = timeout
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.inviteWait, execute: timeout)
+    }
 
     private func accept(_ call: Call) {
         sip.core.configureAudioSession()
@@ -186,6 +264,14 @@ final class CallKitManager: NSObject, CXProviderDelegate {
 
     func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
         NSLog("SipPhone: CallKit asked to end the call (hang-up button, lock screen or headset)")
+        if awaitingInvite {
+            // Declined on the push screen before the INVITE arrived: reject it when it comes.
+            declineNextInviteUntil = Date().addingTimeInterval(Self.inviteWait)
+            pendingAnswer?.fail()
+            reset()
+            action.fulfill()
+            return
+        }
         if let call = sip.currentCall {
             if call.state == .IncomingReceived || call.state == .PushIncomingReceived {
                 try? call.decline(reason: .Declined)
