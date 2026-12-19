@@ -193,6 +193,29 @@ class PushSender
      * Pushes an incoming-call notification to every device of the extension.
      * Returns true if at least one push was accepted by APNs.
      */
+    /**
+     * Tells the phone to stop ringing: the caller hung up before the phone could take the call.
+     */
+    public function notifyCallCancelled(string $extension, string $callerNum, string $callId): bool
+    {
+        if (!$this->isConfigured()) {
+            return false;
+        }
+        $payload = [
+            'aps'       => new \stdClass(),
+            'type'      => 'cancel',
+            'callId'    => $callId,
+            'extension' => $extension,
+            'caller'    => $callerNum,
+            'sentAt'    => time(),
+        ];
+        $sent = false;
+        foreach (self::storedTargets($extension) as $target) {
+            $sent = $this->send($target, $payload) === 'ok' || $sent;
+        }
+        return $sent;
+    }
+
     public function notifyIncomingCall(string $extension, string $callerNum, string $callerName, string $callId): bool
     {
         if (!$this->isConfigured()) {

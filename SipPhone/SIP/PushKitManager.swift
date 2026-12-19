@@ -2,7 +2,7 @@ import Foundation
 import PushKit
 
 /// Receives Apple VoIP pushes sent by the MikoPBX SipPhone push module (mikopbx-module/).
-/// Payload: {"aps": {}, "type": "call", "caller": "...", "callerName": "...", "extension": "...", "callId": "..."}
+/// Payload: {"aps": {}, "type": "call" or "cancel", "caller": "...", "callerName": "...", "extension": "...", "callId": "..."}
 final class PushKitManager: NSObject, PKPushRegistryDelegate {
     private let registry = PKPushRegistry(queue: .main)
     private unowned let sip: SipManager
@@ -32,8 +32,16 @@ final class PushKitManager: NSObject, PKPushRegistryDelegate {
         let caller = (data["caller"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Unknown"
         let callerName = (data["callerName"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? caller
 
+        let callId = data["callId"] as? String
+
+        if (data["type"] as? String) == "cancel" {
+            // The caller hung up while the phone was waking up: stop ringing.
+            sip.callKit.reportCancelledPush(pushCallId: callId, completion: completion)
+            return
+        }
+
         // Report to CallKit first (iOS requirement), then register so the PBX dials us.
-        sip.callKit.reportPushedCall(caller: caller, callerName: callerName, completion: completion)
+        sip.callKit.reportPushedCall(caller: caller, callerName: callerName, pushCallId: callId, completion: completion)
         sip.wakeForPush()
     }
 }

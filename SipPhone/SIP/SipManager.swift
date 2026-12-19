@@ -52,6 +52,8 @@ final class SipManager: ObservableObject {
         // Use IPv4. Many PBXs (e.g. 3CX) only recognise IPv4 LAN subnets and treat
         // IPv6 sources as WAN, rejecting the REGISTER.
         core.ipv6Enabled = false
+        // End a call whose other side vanished without a BYE (lost network, crashed phone).
+        core.nortpTimeout = 30
 
         coreDelegate = CoreDelegateStub(
             onCallStateChanged: { [weak self] _, call, state, message in
