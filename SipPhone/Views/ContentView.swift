@@ -2,11 +2,15 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject var sip: SipManager
+    @ObservedObject private var history = CallHistory.shared
 
     var body: some View {
         if sip.phase == .idle {
             TabView {
                 DialerView().tabItem { Label("Keypad", systemImage: "circle.grid.3x3.fill") }
+                RecentsView()
+                    .tabItem { Label("Recents", systemImage: "clock.fill") }
+                    .badge(history.unseenMissed)
                 ExtensionsView().tabItem { Label("Extensions", systemImage: "person.3.fill") }
                 AccountView().tabItem { Label("Account", systemImage: "person.crop.circle") }
             }

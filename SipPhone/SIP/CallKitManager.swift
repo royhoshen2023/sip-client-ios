@@ -32,6 +32,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
     private var declineNextInviteUntil: Date?        // user declined on the push screen before the INVITE
     private var pushTimeout: DispatchWorkItem?
     private var pushCallId: String?                  // the PBX's id for the pushed call, to match a "cancel" push
+    private var pushCaller: (number: String, name: String)?   // for the call log if the INVITE never comes
     private static let inviteWait: TimeInterval = 25
 
     init(sip: SipManager) {
@@ -170,7 +171,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
     }
 
     private func reset() {
-        callUUID = nil; sipCallId = nil; pendingAnswer = nil; pushCallId = nil
+        callUUID = nil; sipCallId = nil; pendingAnswer = nil; pushCallId = nil; pushCaller = nil
         awaitingInvite = false
         pushTimeout?.cancel(); pushTimeout = nil
     }
@@ -203,6 +204,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
         callUUID = id
         sipCallId = nil
         self.pushCallId = pushCallId
+        pushCaller = (caller, callerName)
         awaitingInvite = true
         provider.reportNewIncomingCall(with: id, update: update) { [weak self] error in
             if let error {
@@ -216,6 +218,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
         let timeout = DispatchWorkItem { [weak self] in
             guard let self, self.awaitingInvite, self.callUUID == id else { return }
             NSLog("SipPhone: no INVITE after push, ending the call screen")
+            if let c = self.pushCaller { CallHistory.shared.addMissedPush(number: c.number, name: c.name) }
             self.provider.reportCall(with: id, endedAt: Date(), reason: .unanswered)
             self.reset()
         }
@@ -228,6 +231,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
     func reportCancelledPush(pushCallId: String?, completion: @escaping () -> Void) {
         if awaitingInvite, let id = callUUID, pushCallId == nil || pushCallId == self.pushCallId {
             NSLog("SipPhone: caller hung up before the INVITE arrived, ending the call screen")
+            if let c = pushCaller { CallHistory.shared.addMissedPush(number: c.number, name: c.name) }
             // Same UUID: CallKit answers "already exists", which satisfies the rule without a second ring.
             provider.reportNewIncomingCall(with: id, update: CXCallUpdate()) { [weak self] _ in
                 self?.provider.reportCall(with: id, endedAt: Date(), reason: .remoteEnded)

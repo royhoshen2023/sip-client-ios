@@ -253,6 +253,7 @@ final class SipManager: ObservableObject {
 
         NSLog("SipPhone: call state -> \(state) (\(message)) dir=\(call.dir) reason=\(call.reason)")
         callKit.callStateChanged(call: call, state: state, remote: remote)
+        if state == .Released { CallHistory.shared.add(from: call) }
 
         DispatchQueue.main.async {
             switch state {
