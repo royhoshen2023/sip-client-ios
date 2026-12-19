@@ -1,0 +1,219 @@
+import Foundation
+import linphonesw
+
+/// An extension the user chose to watch on the Extensions tab.
+struct WatchedExtension: Codable, Identifiable, Hashable {
+    var number: String
+    var name: String
+    var id: String { number }
+}
+
+/// Live state of an extension, from the PBX's SIP presence (the same "BLF" status desk phones show).
+enum ExtensionPresence: Equatable {
+    case waiting      // subscribed, no NOTIFY yet
+    case available    // registered and idle ("Ready")
+    case ringing
+    case onCall
+    case onHold
+    case offline      // not registered ("Unavailable")
+    case notFound     // PBX answered 404: no such extension
+    case failed(String)
+}
+
+/// Watches extensions by sending SIP SUBSCRIBE (Event: presence) for each one through the
+/// registered account. Asterisk-based PBXs such as MikoPBX answer with PIDF NOTIFYs built
+/// from their extension hints, so no API key or extra PBX setup is needed.
+final class PresenceManager: ObservableObject {
+    static let shared = PresenceManager()
+
+    @Published private(set) var watched: [WatchedExtension] = PresenceManager.loadWatched()
+    @Published private(set) var presence: [String: ExtensionPresence] = [:]
+    @Published private(set) var isActive = false   // SIP account registered, subscriptions running
+
+    private weak var core: Core?
+    private var delegates: [CoreDelegate] = []
+    private var subscriptions: [String: Event] = [:]
+    private static let expires = 600
+    private static let maxWatched = 200
+
+    private init() {}
+
+    func attach(core: Core) {
+        guard self.core == nil else { return }
+        self.core = core
+        // One stub per callback, so argument order in CoreDelegateStub's initializer doesn't matter.
+        let registration = CoreDelegateStub(onAccountRegistrationStateChanged: { [weak self] _, _, state, _ in
+            self?.registrationChanged(state)
+        })
+        let subscriptionState = CoreDelegateStub(onSubscriptionStateChanged: { [weak self] _, event, state in
+            self?.subscriptionChanged(event, state)
+        })
+        let notify = CoreDelegateStub(onNotifyReceived: { [weak self] _, event, _, body in
+            self?.notifyReceived(event, body?.utf8Text)
+        })
+        delegates = [registration, subscriptionState, notify]
+        delegates.forEach { core.addDelegate(delegate: $0) }
+    }
+
+    // MARK: - Watched list
+
+    /// Adds numbers from text like "201, 202 210-215". `name` is used only when one number is added.
+    func add(_ text: String, name: String) {
+        let numbers = Self.parseNumbers(text)
+        var list = watched
+        for n in numbers where !list.contains(where: { $0.number == n }) && list.count < Self.maxWatched {
+            list.append(WatchedExtension(number: n, name: numbers.count == 1 ? name : ""))
+        }
+        list.sort { $0.number.compare($1.number, options: .numeric) == .orderedAscending }
+        setWatched(list)
+        subscribeAll()
+    }
+
+    func remove(_ numbers: [String]) {
+        numbers.forEach(unsubscribe)
+        setWatched(watched.filter { !numbers.contains($0.number) })
+    }
+
+    func rename(_ number: String, to name: String) {
+        setWatched(watched.map { $0.number == number ? WatchedExtension(number: number, name: name) : $0 })
+    }
+
+    private func setWatched(_ list: [WatchedExtension]) {
+        watched = list
+        if let data = try? JSONEncoder().encode(list) {
+            UserDefaults.standard.set(data, forKey: "presence.watched")
+        }
+    }
+
+    private static func loadWatched() -> [WatchedExtension] {
+        UserDefaults.standard.data(forKey: "presence.watched")
+            .flatMap { try? JSONDecoder().decode([WatchedExtension].self, from: $0) } ?? []
+    }
+
+    static func parseNumbers(_ text: String) -> [String] {
+        var result: [String] = []
+        let tokens = text.split(whereSeparator: { ", ;\n".contains($0) })
+        for token in tokens {
+            let parts = token.split(separator: "-").map(String.init)
+            if parts.count == 2, let a = Int(parts[0]), let b = Int(parts[1]), a <= b, b - a < maxWatched {
+                result += (a...b).map(String.init)
+            } else if parts.count == 1, !parts[0].isEmpty, parts[0].allSatisfy({ $0.isNumber || $0.isLetter }) {
+                result.append(parts[0])
+            }
+        }
+        var seen = Set<String>()
+        return result.filter { seen.insert($0).inserted }
+    }
+
+    // MARK: - Subscriptions
+
+    private func registrationChanged(_ state: RegistrationState) {
+        DispatchQueue.main.async {
+            switch state {
+            case .Ok:
+                self.isActive = true
+                self.subscribeAll()
+            case .Cleared, .Failed, .None:
+                self.isActive = false
+                self.unsubscribeAll()
+            default: break
+            }
+        }
+    }
+
+    private func subscribeAll() {
+        guard isActive else { return }
+        watched.forEach { subscribe($0.number) }
+    }
+
+    private func unsubscribeAll() {
+        Array(subscriptions.keys).forEach(unsubscribe)
+        presence = [:]
+    }
+
+    private func subscribe(_ number: String) {
+        guard let core, isActive, subscriptions[number] == nil else { return }
+        let domain = SipManager.shared.settings.domain
+        guard let address = try? Factory.Instance.createAddress(addr: "sip:\(number)@\(domain)") else {
+            presence[number] = .failed("Invalid address"); return
+        }
+        do {
+            let event = try core.createSubscribe(resource: address, event: "presence", expires: Self.expires)
+            event.addCustomHeader(name: "Accept", value: "application/pidf+xml")
+            try event.sendSubscribe(body: nil)
+            subscriptions[number] = event
+            presence[number] = .waiting
+        } catch {
+            presence[number] = .failed("Couldn't subscribe")
+            NSLog("SipPhone: presence subscribe to \(number) failed: \(error)")
+        }
+    }
+
+    private func unsubscribe(_ number: String) {
+        if let event = subscriptions.removeValue(forKey: number) { try? event.terminate() }
+        presence[number] = nil
+    }
+
+    private func number(for event: Event) -> String? {
+        subscriptions.first(where: { $0.value === event })?.key ?? event.resource?.username
+    }
+
+    private func subscriptionChanged(_ event: Event, _ state: SubscriptionState) {
+        DispatchQueue.main.async {
+            guard let number = self.number(for: event), self.subscriptions[number] != nil else { return }
+            switch state {
+            case .Error:
+                self.subscriptions[number] = nil
+                let code = event.errorInfo?.protocolCode ?? 0
+                NSLog("SipPhone: presence subscription for \(number) failed with \(code)")
+                if code == 404 {
+                    self.presence[number] = .notFound
+                } else {
+                    self.presence[number] = .failed(code > 0 ? "Error \(code)" : "No answer")
+                    self.retryLater(number)
+                }
+            case .Terminated:
+                // The PBX ended the subscription (e.g. after a reload): subscribe again shortly.
+                self.subscriptions[number] = nil
+                self.retryLater(number)
+            default: break
+            }
+        }
+    }
+
+    private func retryLater(_ number: String) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+            guard let self, self.watched.contains(where: { $0.number == number }) else { return }
+            self.subscribe(number)
+        }
+    }
+
+    private func notifyReceived(_ event: Event, _ body: String?) {
+        DispatchQueue.main.async {
+            guard let number = self.number(for: event), self.subscriptions[number] != nil else { return }
+            if let body, !body.isEmpty {
+                self.presence[number] = Self.parsePidf(body)
+            }
+        }
+    }
+
+    /// Asterisk's PIDF bodies carry `<basic>open|closed</basic>` and a `<note>` of
+    /// Ready / Ringing / On the phone / On hold / Unavailable.
+    static func parsePidf(_ xml: String) -> ExtensionPresence {
+        func firstMatch(_ pattern: String) -> String? {
+            guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators]),
+                  let m = re.firstMatch(in: xml, range: NSRange(xml.startIndex..., in: xml)),
+                  let r = Range(m.range(at: 1), in: xml) else { return nil }
+            return xml[r].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        }
+        let note = firstMatch(#"<(?:\w+:)?note[^>]*>(.*?)</(?:\w+:)?note>"#) ?? ""
+        let basic = firstMatch(#"<(?:\w+:)?basic[^>]*>(.*?)</(?:\w+:)?basic>"#) ?? ""
+
+        if note.contains("ring") { return .ringing }
+        if note.contains("hold") { return .onHold }
+        if note.contains("phone") || note.contains("busy") || xml.lowercased().contains("on-the-phone") { return .onCall }
+        if note.contains("unavailable") || note.contains("offline") || basic == "closed" { return .offline }
+        if note.contains("ready") || basic == "open" { return .available }
+        return .waiting
+    }
+}

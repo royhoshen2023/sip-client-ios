@@ -60,6 +60,7 @@ final class SipManager: ObservableObject {
             }
         )
         core.addDelegate(delegate: coreDelegate)
+        PresenceManager.shared.attach(core: core)   // extension status for the Extensions tab
 
         _ = callKit // create the CXProvider early so pushes can be reported immediately
         try? core.start()
