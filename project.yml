@@ -24,6 +24,10 @@ targets:
         NSMicrophoneUsageDescription: "SipPhone needs the microphone to talk on calls."
         NSLocalNetworkUsageDescription: "SipPhone talks to SIP phones and PBXs on your local network."
         SipPhoneTeamID: $(DEVELOPMENT_TEAM)   # read at runtime for the push parameters sent in REGISTER
+        # The extension list is read from MikoPBX's web interface, which usually has a
+        # self-signed certificate (trusted only for the PBX host, see ExtensionDirectory.swift).
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
         UIBackgroundModes: [voip, audio, remote-notification]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     # Push Notifications need a paid Apple Developer account (Personal Teams can't sign them).

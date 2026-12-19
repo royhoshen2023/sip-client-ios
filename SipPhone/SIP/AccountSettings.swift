@@ -12,11 +12,25 @@ struct AccountSettings: Codable, Equatable {
     var domain = ""          // PBX / registrar host or IP, optionally with :port
     var displayName = ""
     var transport: SipTransport = .udp
+    var webAddress: String?  // MikoPBX web interface, if not https://<SIP server host>
     var password = ""        // not encoded; loaded from Keychain
 
-    private enum CodingKeys: String, CodingKey { case username, domain, displayName, transport }
+    private enum CodingKeys: String, CodingKey { case username, domain, displayName, transport, webAddress }
 
     var isComplete: Bool { !username.isEmpty && !domain.isEmpty }
+
+    /// Base URL of the PBX web interface: the web address if set, otherwise https://<SIP host>.
+    var webBaseURL: URL? {
+        var s = (webAddress ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.isEmpty {
+            guard let host = domain.split(separator: ":").first, !host.isEmpty else { return nil }
+            s = "https://\(host)"
+        } else if !s.contains("://") {
+            s = "https://" + s
+        }
+        while s.hasSuffix("/") { s.removeLast() }
+        return URL(string: s)
+    }
 
     private static let defaultsKey = "sip.account"
     private static let keychainAccount = "sip.password"

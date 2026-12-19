@@ -36,6 +36,11 @@ struct AccountView: View {
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .keyboardType(.URL)
                     TextField("Display name (optional)", text: $sip.settings.displayName)
+                    TextField("PBX web address (optional)", text: Binding(
+                        get: { sip.settings.webAddress ?? "" },
+                        set: { sip.settings.webAddress = $0.isEmpty ? nil : $0 }))
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .keyboardType(.URL)
                     Picker("Transport", selection: $sip.settings.transport) {
                         ForEach(SipTransport.allCases) { Text($0.rawValue).tag($0) }
                     }

@@ -18,6 +18,13 @@ lock screen and Home Screen even when the app is closed.
 Extensions without the app are not affected: no token, no push, no wait. Extensions already on a
 call or ringing are not pushed.
 
+## Extension list for the app
+
+The module also adds `GET /pbxcore/api/sipphone/extensions`, which the app's **Extensions** tab uses to list all
+extensions. It needs no API key. The caller signs in with HTTP Basic auth using its **own extension number and SIP
+password**, and disabled extensions are refused. Failed sign-ins are logged like web-interface failures, so
+fail2ban blocks brute-force attempts. Each entry returns `number`, `name` and `status` (Available, Unavailable or Disabled).
+
 ## Requirements
 
 - MikoPBX 2024.1 or later, reachable by the iPhone (Wi-Fi or internet).

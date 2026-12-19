@@ -1,10 +1,11 @@
 import Foundation
 import linphonesw
 
-/// An extension the user chose to watch on the Extensions tab.
+/// An extension on the PBX, shown on the Extensions tab.
 struct WatchedExtension: Codable, Identifiable, Hashable {
     var number: String
     var name: String
+    var pbxStatus: String?   // status in the PBX's list: Available / Unavailable / Disabled / Unknown
     var id: String { number }
 }
 
@@ -29,12 +30,15 @@ final class PresenceManager: ObservableObject {
     @Published private(set) var watched: [WatchedExtension] = PresenceManager.loadWatched()
     @Published private(set) var presence: [String: ExtensionPresence] = [:]
     @Published private(set) var isActive = false   // SIP account registered, subscriptions running
+    @Published private(set) var directoryError: String?
+    @Published private(set) var isLoadingDirectory = false
+    @Published private(set) var directoryLoadedAt: Date?
 
     private weak var core: Core?
     private var delegates: [CoreDelegate] = []
     private var subscriptions: [String: Event] = [:]
     private static let expires = 600
-    private static let maxWatched = 200
+    private static let maxWatched = 500
 
     private init() {}
 
@@ -55,27 +59,36 @@ final class PresenceManager: ObservableObject {
         delegates.forEach { core.addDelegate(delegate: $0) }
     }
 
-    // MARK: - Watched list
+    // MARK: - Extension list from the PBX
 
-    /// Adds numbers from text like "201, 202 210-215". `name` is used only when one number is added.
-    func add(_ text: String, name: String) {
-        let numbers = Self.parseNumbers(text)
-        var list = watched
-        for n in numbers where !list.contains(where: { $0.number == n }) && list.count < Self.maxWatched {
-            list.append(WatchedExtension(number: n, name: numbers.count == 1 ? name : ""))
+    /// Loads all extensions from MikoPBX (needs the SipPhone push module) and watches each one.
+    @MainActor
+    func refreshDirectory() async {
+        let settings = SipManager.shared.settings
+        guard settings.isComplete, !isLoadingDirectory else { return }
+        isLoadingDirectory = true
+        defer { isLoadingDirectory = false }
+        do {
+            let entries = try await ExtensionDirectoryClient.shared.fetch(settings)
+            applyDirectory(entries)
+            directoryError = nil
+            directoryLoadedAt = Date()
+        } catch is CancellationError {
+        } catch let error as URLError where error.code == .cancelled {
+        } catch {
+            directoryError = error.localizedDescription
+            NSLog("SipPhone: loading the extension list failed: \(error)")
         }
-        list.sort { $0.number.compare($1.number, options: .numeric) == .orderedAscending }
-        setWatched(list)
+    }
+
+    private func applyDirectory(_ entries: [DirectoryEntry]) {
+        let list = entries.prefix(Self.maxWatched).map {
+            WatchedExtension(number: $0.number, name: $0.name, pbxStatus: $0.status)
+        }
+        let numbers = Set(list.map(\.number))
+        watched.map(\.number).filter { !numbers.contains($0) }.forEach(unsubscribe)
+        setWatched(Array(list))
         subscribeAll()
-    }
-
-    func remove(_ numbers: [String]) {
-        numbers.forEach(unsubscribe)
-        setWatched(watched.filter { !numbers.contains($0.number) })
-    }
-
-    func rename(_ number: String, to name: String) {
-        setWatched(watched.map { $0.number == number ? WatchedExtension(number: number, name: name) : $0 })
     }
 
     private func setWatched(_ list: [WatchedExtension]) {
@@ -90,29 +103,16 @@ final class PresenceManager: ObservableObject {
             .flatMap { try? JSONDecoder().decode([WatchedExtension].self, from: $0) } ?? []
     }
 
-    static func parseNumbers(_ text: String) -> [String] {
-        var result: [String] = []
-        let tokens = text.split(whereSeparator: { ", ;\n".contains($0) })
-        for token in tokens {
-            let parts = token.split(separator: "-").map(String.init)
-            if parts.count == 2, let a = Int(parts[0]), let b = Int(parts[1]), a <= b, b - a < maxWatched {
-                result += (a...b).map(String.init)
-            } else if parts.count == 1, !parts[0].isEmpty, parts[0].allSatisfy({ $0.isNumber || $0.isLetter }) {
-                result.append(parts[0])
-            }
-        }
-        var seen = Set<String>()
-        return result.filter { seen.insert($0).inserted }
-    }
-
     // MARK: - Subscriptions
 
     private func registrationChanged(_ state: RegistrationState) {
         DispatchQueue.main.async {
             switch state {
             case .Ok:
+                let wasActive = self.isActive
                 self.isActive = true
                 self.subscribeAll()
+                if !wasActive { Task { await self.refreshDirectory() } }
             case .Cleared, .Failed, .None:
                 self.isActive = false
                 self.unsubscribeAll()

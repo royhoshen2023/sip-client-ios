@@ -35,6 +35,17 @@ class SipPhonePushConf extends ConfigClass
     }
 
     /**
+     * GET /pbxcore/api/sipphone/extensions for the app's Extensions tab. Marked "no auth" for
+     * MikoPBX's API keys: the controller checks the extension's own SIP credentials instead.
+     */
+    public function getPBXCoreRESTAdditionalRoutes(): array
+    {
+        return [
+            [ExtensionsApiController::class, 'listAction', ExtensionsApiController::PREFIX, 'get', '/extensions', true],
+        ];
+    }
+
+    /**
      * Every minute, remember push tokens from current registrations.
      */
     public function createCronTasks(array &$tasks): void

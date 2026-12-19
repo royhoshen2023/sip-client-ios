@@ -57,13 +57,16 @@ Developer account and an APNs auth key (`.p8`).
 
 ## Extensions tab (live status)
 
-The **Extensions** tab shows whether chosen extensions are **free, ringing, on a call, on hold or offline**,
-live, the way desk phones show colleagues' status (BLF). Tap the phone button to call one.
+The **Extensions** tab lists **every extension on the PBX** with its status: **free, ringing, on a call, on hold,
+offline or disabled**. Tap the phone button to call one, pull down to reload, or search by number or name.
 
-It needs no API key and no PBX setup: the app sends a SIP `SUBSCRIBE` (`Event: presence`) for each extension
-through your registered account, and the PBX answers with status updates. This works with MikoPBX and other
-Asterisk-based PBXs. SIP can't list a PBX's extensions, so add the ones you want with **+**: one number, a list
-(`201, 205`) or a range (`200-220`). An extension that doesn't exist shows "No such extension".
+- **The list** comes from the MikoPBX push module (`GET /pbxcore/api/sipphone/extensions`). The app signs in
+  with its own extension number and SIP password, so no API key is needed. It reloads when the tab opens and every 5 minutes.
+- **Live status** comes from SIP presence: the app sends a `SUBSCRIBE` (`Event: presence`) for each extension, and
+  the PBX pushes changes immediately.
+- The app reaches the PBX web interface at `https://<SIP domain>` by default. If it lives elsewhere (another
+  host or port), fill in **Account → PBX web address**. Self-signed certificates are accepted for that host only.
+- The MikoPBX firewall must allow the **WEB** service from the phone's network.
 
 ## Files
 
@@ -71,7 +74,8 @@ Asterisk-based PBXs. SIP can't list a PBX's extensions, so add the ones you want
 - `SIP/CallKitManager.swift`: CallKit provider. It maps SIP call states to CallKit and handles answer, end, mute and DTMF from the system UI, including "answered before the INVITE arrived" after a push
 - `SIP/AccountSettings.swift`: settings, with the password stored in the Keychain
 - `Views/ContentView.swift`: account form, keypad and in-call screen
-- `SIP/PresenceManager.swift`, `Views/ExtensionsView.swift`: the Extensions tab (SIP presence subscriptions)
+- `SIP/ExtensionDirectory.swift`: downloads the extension list from MikoPBX
+- `SIP/PresenceManager.swift`, `Views/ExtensionsView.swift`: the Extensions tab (list plus SIP presence subscriptions)
 - `SIP/PushKitManager.swift`: receives VoIP pushes and hands them to CallKit
 - `mikopbx-module/`: the MikoPBX push module and `build.sh` to package it
 
