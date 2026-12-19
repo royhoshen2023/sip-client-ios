@@ -203,7 +203,7 @@ final class PresenceManager: ObservableObject {
         func firstMatch(_ pattern: String) -> String? {
             guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators]),
                   let m = re.firstMatch(in: xml, range: NSRange(xml.startIndex..., in: xml)),
-                  let r = Range(m.range(at: 1), in: xml) else { return nil }
+                  let r = Swift.Range(m.range(at: 1), in: xml) else { return nil }
             return xml[r].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         }
         let note = firstMatch(#"<(?:\w+:)?note[^>]*>(.*?)</(?:\w+:)?note>"#) ?? ""
