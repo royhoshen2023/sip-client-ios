@@ -78,6 +78,7 @@ See [DEPLOY.md](DEPLOY.md) for TestFlight and App Store. The app icon's source i
 - `SIP/CallKitManager.swift`: CallKit provider. It maps SIP call states to CallKit and handles answer, end, mute and DTMF from the system UI, including "answered before the INVITE arrived" after a push
 - `SIP/AccountSettings.swift`: settings, with the password stored in the Keychain
 - `Views/ContentView.swift`: account form, keypad and in-call screen
+- `App/MissedCallNotifier.swift`: missed-call notifications (banner, app-icon badge, "Call back")
 - `SIP/CallHistory.swift`, `Views/RecentsView.swift`: the Recents tab (call log saved on the device; missed calls show a badge)
 - `SIP/ExtensionDirectory.swift`: downloads the extension list from MikoPBX
 - `SIP/PresenceManager.swift`, `Views/ExtensionsView.swift`: the Extensions tab (list plus SIP presence subscriptions)

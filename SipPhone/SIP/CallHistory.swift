@@ -50,6 +50,7 @@ final class CallHistory: ObservableObject {
     func markMissedSeen() {
         missedSeenAt = Date()
         UserDefaults.standard.set(missedSeenAt, forKey: Self.seenKey)
+        MissedCallNotifier.shared.clearMissed()
     }
 
     /// Records a SIP call once it has finished (called on the Released state).
@@ -60,7 +61,9 @@ final class CallHistory: ObservableObject {
         let outcome: CallRecord.Outcome
         switch log.status {
         case .Success: outcome = .answered
-        case .Declined, .DeclinedElsewhere: outcome = incoming ? .declined : .failed
+        case .Declined, .DeclinedElsewhere:
+            // A caller we turned away automatically because we were busy counts as missed.
+            outcome = incoming ? (call.reason == .Busy ? .missed : .declined) : .failed
         case .AcceptedElsewhere: outcome = .answeredElsewhere
         case .Missed, .Aborted, .EarlyAborted: outcome = incoming ? .missed : .cancelled
         @unknown default: outcome = .failed
@@ -95,6 +98,12 @@ final class CallHistory: ObservableObject {
             records.insert(record, at: 0)
             if records.count > Self.maxRecords { records.removeLast(records.count - Self.maxRecords) }
             save()
+            if record.isMissed {
+                let name = record.name.isEmpty || record.name == record.number
+                    ? PresenceManager.shared.watched.first { $0.number == record.number }?.name ?? ""
+                    : record.name
+                MissedCallNotifier.shared.notifyMissed(record, name: name, unseen: unseenMissed)
+            }
         }
     }
 

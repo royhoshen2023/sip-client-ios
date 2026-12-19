@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // Start the SIP core as early as possible: iOS may launch the app in the
         // background just to deliver a VoIP push for an incoming call.
         SipManager.shared.start()
+        MissedCallNotifier.shared.start()
         return true
     }
 }

@@ -4,16 +4,33 @@ import UIKit
 struct ContentView: View {
     @EnvironmentObject var sip: SipManager
     @ObservedObject private var history = CallHistory.shared
+    @ObservedObject private var notifier = MissedCallNotifier.shared
+    @State private var tab = Tab.keypad
+
+    enum Tab { case keypad, recents, extensions, account }
 
     var body: some View {
         if sip.phase == .idle {
-            TabView {
-                DialerView().tabItem { Label("Keypad", systemImage: "circle.grid.3x3.fill") }
+            TabView(selection: $tab) {
+                DialerView()
+                    .tabItem { Label("Keypad", systemImage: "circle.grid.3x3.fill") }
+                    .tag(Tab.keypad)
                 RecentsView()
                     .tabItem { Label("Recents", systemImage: "clock.fill") }
                     .badge(history.unseenMissed)
-                ExtensionsView().tabItem { Label("Extensions", systemImage: "person.3.fill") }
-                AccountView().tabItem { Label("Account", systemImage: "person.crop.circle") }
+                    .tag(Tab.recents)
+                ExtensionsView()
+                    .tabItem { Label("Extensions", systemImage: "person.3.fill") }
+                    .tag(Tab.extensions)
+                AccountView()
+                    .tabItem { Label("Account", systemImage: "person.crop.circle") }
+                    .tag(Tab.account)
+            }
+            // Tapping a missed-call notification opens Recents.
+            .onReceive(notifier.$openRecents) { open in
+                guard open else { return }
+                tab = .recents
+                notifier.openRecents = false
             }
         } else {
             InCallView()
