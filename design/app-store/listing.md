@@ -6,6 +6,12 @@ Simple Sip Phone
 ## Subtitle (30 max)
 PBX extension on your iPhone
 
+## Support URL
+https://github.com/royhoshen2023/sip-client-ios
+
+## Marketing URL (optional)
+https://github.com/royhoshen2023/sip-client-ios
+
 ## Promotional text (170 max)
 Your office extension in your pocket. Answer PBX calls from the Lock Screen, see who's free or on a call, and never miss a call, even when the app is closed.
 
@@ -43,6 +49,9 @@ PRIVATE BY DESIGN
 • Your password is stored in the iPhone's Keychain
 
 Requirements: a SIP extension on a PBX you can reach from your iPhone (on your network, or from the internet if your PBX allows it). The extension list and ringing while the app is closed need the free SipPhone module on MikoPBX.
+
+OPEN SOURCE
+Simple Sip Phone is free software under the GNU GPL v3. The full source code, the MikoPBX module and build instructions are at github.com/royhoshen2023/sip-client-ios
 
 ## Keywords (100 max, comma-separated, no spaces needed)
 sip,voip,pbx,softphone,extension,office phone,desk phone,business calls,intercom,blf,sip phone
