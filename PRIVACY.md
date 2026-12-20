@@ -1,0 +1,78 @@
+# Privacy Policy: Simple Sip Phone
+
+_Effective 20 December 2026_
+
+Simple Sip Phone is a phone app for your own office phone system (PBX). It is built so that
+**the developer never receives any of your data**: there is no developer server, no account
+with us, no analytics, no advertising and no tracking.
+
+## What stays on your iPhone
+
+The app stores these on your device only:
+
+- **Your SIP account settings:** extension number, PBX address, display name, transport and
+  optional PBX web address. Your **SIP password** is kept in the iPhone's Keychain.
+- **Your call history** (Recents): number, name, time, length and outcome of each call.
+- **The extension list** last downloaded from your PBX, so the Extensions tab opens quickly.
+
+Deleting the app removes all of this. You can also clear your call history in the app
+(Recents → Clear).
+
+## What the app sends, and to whom
+
+The app only connects to the PBX you enter, plus Apple's services described below.
+
+**To your PBX** (run by you or your organisation, not by us):
+
+- Your extension number and password, to sign in (SIP registration, and HTTPS sign-in to fetch
+  the extension list).
+- Your calls: the audio, the numbers you call and the numbers that call you.
+- Requests for other extensions' status (busy, free and so on).
+- Your iPhone's **push token**, so the PBX can wake the app for incoming calls.
+
+Whoever runs the PBX may keep logs or recordings of calls under their own policies.
+Ask your PBX administrator about those.
+
+**To Apple:**
+
+- **Push notifications for incoming calls.** If your PBX has the SipPhone push module, it sends
+  a notification through Apple Push Notification service when someone calls you. The
+  notification contains the caller's number and name, your extension and a call ID. Apple
+  delivers it to your iPhone under [Apple's privacy policy](https://www.apple.com/legal/privacy/).
+- **iOS calling features.** Calls appear in the Phone app's Recents and on the iOS call screen,
+  as with any CallKit app. iOS may sync Recents across your devices through iCloud if you
+  have that turned on.
+- **Crash reports and TestFlight feedback**, only if you choose to share them with developers
+  in your iPhone's settings or in TestFlight.
+
+The app contains no third-party analytics, advertising or tracking code. The calling engine
+(linphone-sdk) runs inside the app and connects only to your PBX.
+
+## Permissions the app asks for
+
+| Permission | Why |
+|---|---|
+| Microphone | To talk on calls. Used only while a call is in progress. |
+| Notifications | To tell you about missed calls. |
+| Local network | To reach a PBX or IP phone on your network. |
+
+The app's settings also contain a camera explanation, because the calling engine includes
+video-call code that Apple's checks require it to declare. The app makes audio calls only and
+never asks for or uses the camera.
+
+## Children
+
+The app is a business phone tool. It is not directed at children and collects nothing from anyone.
+
+## Changes
+
+If this policy changes, the new version will be published at this address with a new
+effective date. The full history of changes is visible in this repository.
+
+## Contact
+
+Questions about this policy: open an issue at
+https://github.com/royhoshen2023/sip-client-ios/issues
+
+The app is open source (GPLv3), so you can check everything above in the code:
+https://github.com/royhoshen2023/sip-client-ios

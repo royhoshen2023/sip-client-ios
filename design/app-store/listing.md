@@ -9,6 +9,13 @@ PBX extension on your iPhone
 ## Support URL
 https://github.com/royhoshen2023/sip-client-ios
 
+## Privacy Policy URL
+https://github.com/royhoshen2023/sip-client-ios/blob/main/PRIVACY.md
+
+## App Privacy (the "nutrition label")
+Answer **"No, we do not collect data from this app."** The developer receives nothing; the app only
+talks to the user's own PBX and to Apple's push service (see PRIVACY.md).
+
 ## Marketing URL (optional)
 https://github.com/royhoshen2023/sip-client-ios
 

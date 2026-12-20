@@ -90,6 +90,10 @@ See [DEPLOY.md](DEPLOY.md) for TestFlight and App Store. The app icon's source i
 - Apple requires every VoIP push to produce a `reportNewIncomingCall`. Don't use VoIP pushes for anything else.
 - Optional: add a call icon (`iconTemplateImageData`) and a custom ringtone in `CallKitManager`.
 
+## Privacy
+
+See [PRIVACY.md](PRIVACY.md). The app sends nothing to the developer: only to your own PBX and Apple's push service.
+
 ## License
 
 Simple Sip Phone (the iOS app) and the MikoPBX module in `mikopbx-module/` are free software:
