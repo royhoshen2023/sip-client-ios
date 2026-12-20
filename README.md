@@ -87,7 +87,36 @@ See [DEPLOY.md](DEPLOY.md) for TestFlight and App Store. The app icon's source i
 
 ## Notes
 
-- linphone-sdk is **GPLv3**. For a closed-source App Store release, buy a commercial licence or switch to
-  another stack (for example PJSIP, which uses GPL or a commercial licence too).
 - Apple requires every VoIP push to produce a `reportNewIncomingCall`. Don't use VoIP pushes for anything else.
 - Optional: add a call icon (`iconTemplateImageData`) and a custom ringtone in `CallKitManager`.
+
+## License
+
+Simple Sip Phone (the iOS app) and the MikoPBX module in `mikopbx-module/` are free software:
+you can redistribute them and/or modify them under the terms of the
+[GNU General Public License](LICENSE) as published by the Free Software Foundation, either
+version 3 of the License, or (at your option) any later version.
+
+They are distributed in the hope that they will be useful, but WITHOUT ANY WARRANTY; without
+even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+[GNU General Public License](LICENSE) for more details.
+
+Copyright © 2026 royhoshen2023 and contributors.
+
+### Building and installing your own version
+
+Everything needed to build the app is in this repository. To install a modified version on
+your own iPhone you need a Mac with Xcode and an Apple ID (a free one works): follow
+[Build](#build), change the bundle ID in `Config/Local.xcconfig`, and run it from Xcode.
+
+### Third-party components
+
+| Component | License | Used for |
+|---|---|---|
+| [linphone-sdk](https://gitlab.linphone.org/BC/public/linphone-sdk) © Belledonne Communications | GPLv3 (commercial licence also available from Belledonne) | SIP calling and audio |
+| [Material Icons](https://github.com/google/material-design-icons) "call" glyph © Google | Apache License 2.0 | App icon and call-screen icon artwork (`design/`) |
+| MikoPBX ModuleTemplate logo © MIKO LLC | GPLv3 | Module logo (`mikopbx-module/.../logo.svg`) |
+
+The app is built on linphone-sdk, which is GPLv3, so the app as distributed is GPLv3 too.
+Anyone who gets the app from the App Store or TestFlight can get its complete source here.
+
