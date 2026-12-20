@@ -90,8 +90,8 @@ HOW TO SIGN IN
 THINGS TO TRY
 - Extensions tab: lists every extension on the test PBX with live status (free, ringing, on a call, offline).
 - Outgoing call: on the Keypad, dial [ECHO EXTENSION] (echo test: you hear your own voice) or [IVR EXTENSION] (a voice menu; press digits to test in-call tones). Hang up with the red button.
-- Incoming call: dial [CALLBACK EXTENSION] and hang up. About 10 seconds later the PBX calls you back. The call rings on the iOS call screen; it also rings with the app closed or the iPhone locked.
-- Recents tab: shows the calls you made and received. Let a callback ring without answering to see a missed-call notification and badge.
+- Incoming call: please contact us at [PHONE/EMAIL] during review and we will call your test extension so you can see it ring on the iOS call screen (also with the app closed or the iPhone locked).
+- Recents tab: shows the calls you made and received. If you leave our call unanswered, you also see a missed-call notification and a badge on the app icon.
 
 ABOUT THE PERMISSIONS AND BACKGROUND MODES
 - Microphone: used only during calls.
@@ -116,10 +116,8 @@ Contact for review questions: [YOUR NAME], [EMAIL], [PHONE]
    restrictions), so the account can't be used for toll fraud. Disable or delete it after review.
 3. **Something to call:**
    - An **echo test or voice menu (IVR)** extension the reviewer can dial.
-   - A **callback number** so they can receive a call, for example a MikoPBX dialplan application
-     that hangs up and calls the caller back after ~10 seconds. If you can't set one up, replace
-     that line in the notes with "Incoming calls: please contact us at [phone/email] during review and
-     we will call your test extension."
+   - No callback number: the notes ask the reviewer to contact you, so **be ready to call the test
+     extension** while the app is "In Review" (watch App Store Connect and the contact email/phone).
 4. **Push module installed** (ModuleSipPhonePush with your APNs key), so ringing with the app
    closed works for the reviewer.
 5. Test all of it yourself from **mobile data** (not your Wi-Fi) before submitting.
