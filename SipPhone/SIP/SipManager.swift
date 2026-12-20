@@ -56,6 +56,7 @@ final class SipManager: ObservableObject {
         core.nortpTimeout = 30
         // Keep the NAT mapping to the PBX open so it can reach the app (BYE, CANCEL, re-INVITE) mid-call.
         core.keepAliveEnabled = true
+        configureAudioCodecs()
 
         coreDelegate = CoreDelegateStub(
             onCallStateChanged: { [weak self] _, call, state, message in
@@ -73,6 +74,30 @@ final class SipManager: ObservableObject {
         try? core.start()
 
         if settings.isComplete { register() }
+    }
+
+    /// Use the codecs PBXs and desk phones speak natively: G.722 (HD voice), then G.711 (PCMA/PCMU).
+    /// Opus is turned off: Asterisk/MikoPBX has to convert it for every other phone, and its Opus decoder
+    /// rejects some of linphone's packets ("Codec opus returned invalid number of samples"), which
+    /// drops audio.
+    private func configureAudioCodecs() {
+        let preferred = ["G722", "PCMA", "PCMU"]
+        var ordered: [PayloadType] = []
+        var rest: [PayloadType] = []
+        for pt in core.audioPayloadTypes {
+            let mime = pt.mimeType.uppercased()
+            if preferred.contains(mime) {
+                _ = pt.enable(enabled: true)
+                ordered.append(pt)
+            } else {
+                // telephone-event (DTMF) is kept; everything else (Opus, Speex, iLBC, ...) is off.
+                _ = pt.enable(enabled: mime == "TELEPHONE-EVENT")
+                rest.append(pt)
+            }
+        }
+        ordered.sort { (preferred.firstIndex(of: $0.mimeType.uppercased()) ?? 99) < (preferred.firstIndex(of: $1.mimeType.uppercased()) ?? 99) }
+        core.audioPayloadTypes = ordered + rest
+        NSLog("SipPhone: audio codecs: \(ordered.map { $0.mimeType }.joined(separator: ", "))")
     }
 
     // MARK: - Registration
