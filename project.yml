@@ -48,4 +48,4 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Raise MARKETING_VERSION for each release and CURRENT_PROJECT_VERSION for every upload.
         MARKETING_VERSION: "0.0.1"
-        CURRENT_PROJECT_VERSION: "33"
+        CURRENT_PROJECT_VERSION: "34"
