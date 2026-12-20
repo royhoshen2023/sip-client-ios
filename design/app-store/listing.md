@@ -65,3 +65,62 @@ sip,voip,pbx,softphone,extension,office phone,desk phone,business calls,intercom
 
 ## What's New (first version)
 First release: answer calls from the Lock Screen, see every extension's live status, a familiar keypad, and a call log with missed-call alerts.
+
+## App Review Information
+
+**Sign-in required:** Yes
+
+- **User name:** `[TEST EXTENSION, e.g. 290]`
+- **Password:** `[SIP PASSWORD OF THAT EXTENSION]`
+
+**Notes** (paste into the Notes box; replace everything in [brackets]):
+
+```
+Simple Sip Phone is a SIP softphone for a company's own phone system (PBX). It has no account with us: users sign in with the extension and SIP password their PBX administrator gives them. We have set up a test PBX reachable from the internet for review.
+
+HOW TO SIGN IN
+1. Open the app and allow Microphone and Notifications when asked.
+2. Go to the Account tab and enter:
+   - Username / extension: [290]
+   - Password: [SIP PASSWORD]
+   - Server: [pbx.example.com or public IP]
+   - Transport: UDP
+3. Tap "Save & register". The status changes to "Registered".
+
+THINGS TO TRY
+- Extensions tab: lists every extension on the test PBX with live status (free, ringing, on a call, offline).
+- Outgoing call: on the Keypad, dial [ECHO EXTENSION] (echo test: you hear your own voice) or [IVR EXTENSION] (a voice menu; press digits to test in-call tones). Hang up with the red button.
+- Incoming call: dial [CALLBACK EXTENSION] and hang up. About 10 seconds later the PBX calls you back. The call rings on the iOS call screen; it also rings with the app closed or the iPhone locked.
+- Recents tab: shows the calls you made and received. Let a callback ring without answering to see a missed-call notification and badge.
+
+ABOUT THE PERMISSIONS AND BACKGROUND MODES
+- Microphone: used only during calls.
+- Voice over IP background mode and PushKit: the PBX sends a VoIP push when someone calls, and every push is reported to CallKit as an incoming call immediately, as Apple requires.
+- Audio background mode: keeps call audio running when the screen locks during a call.
+- Camera usage text: required by Apple's checks because the bundled calling library (linphone-sdk) contains video code. The app only makes audio calls and never requests the camera.
+- Local network: to reach a PBX or IP phones on the user's own network.
+
+The app collects no data; it only connects to the PBX the user enters and to Apple's push service. Source code (GPLv3): https://github.com/royhoshen2023/sip-client-ios
+
+Contact for review questions: [YOUR NAME], [EMAIL], [PHONE]
+```
+
+### Preparing the test PBX (before submitting)
+
+1. **Reachable from the internet.** App Review is in the US, so the PBX's SIP port (UDP 5060) and
+   RTP audio ports must be forwarded to it, and MikoPBX's external address must be your **real
+   public IP or a DNS-only hostname** (not a Cloudflare-proxied one, or hang-ups fail). Allow
+   the reviewer's traffic in MikoPBX's firewall (SIP and WEB).
+2. **A locked-down test extension.** Create a new extension for review with a long random
+   password, and give it **no access to outside lines** (MikoPBX → outgoing routes / call
+   restrictions), so the account can't be used for toll fraud. Disable or delete it after review.
+3. **Something to call:**
+   - An **echo test or voice menu (IVR)** extension the reviewer can dial.
+   - A **callback number** so they can receive a call, for example a MikoPBX dialplan application
+     that hangs up and calls the caller back after ~10 seconds. If you can't set one up, replace
+     that line in the notes with "Incoming calls: please contact us at [phone/email] during review and
+     we will call your test extension."
+4. **Push module installed** (ModuleSipPhonePush with your APNs key), so ringing with the app
+   closed works for the reviewer.
+5. Test all of it yourself from **mobile data** (not your Wi-Fi) before submitting.
+
