@@ -6,6 +6,8 @@
 |---|---|---|
 | `screenshots/6.9-inch` | 1320 × 2868 | iPhone 6.9" display (required) |
 | `screenshots/6.5-inch` | 1284 × 2778 | iPhone 6.5" display |
+| `screenshots/6.3-inch-1206x2622` | 1206 × 2622 | iPhone 6.1" or 6.3" display |
+| `screenshots/6.3-inch-1179x2556` | 1179 × 2556 | iPhone 6.1" or 6.3" display (either set works) |
 
 Upload them in order (1 to 5) on the version page → **Previews and Screenshots**.
 Apple scales the 6.9" set down for smaller iPhones, so the 6.5" set is optional.

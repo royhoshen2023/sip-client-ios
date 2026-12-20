@@ -83,6 +83,8 @@ SCREENS=[("1-incoming","Answer PBX calls<br>from the Lock Screen",incoming),
          ("5-account","Connect to MikoPBX<br>in a minute",account)]
 
 CSS = open('style.css').read()
+# (CSS width, CSS height, folder tag); rendered at 3x.
+SIZES = ((440,956,"6.9"),(428,926,"6.5"),(402,874,"6.3"),(393,852,"6.1"))
 def page(W,H,caption,body):
     return f'''<!doctype html><html><head><meta charset="utf-8"><style>
 :root{{--W:{W}px;--H:{H}px}}
@@ -90,6 +92,6 @@ def page(W,H,caption,body):
 <div class="phone"><div class="screen"><div class="app">{body}</div></div><div class="island"></div></div></div></body></html>'''
 
 for key,cap,fn in SCREENS:
-    for W,H,tag in ((440,956,"6.9"),(428,926,"6.5")):
+    for W,H,tag in SIZES:
         open(f'{tag}-{key}.html','w').write(page(W,H,cap,fn()))
 print("ok")
