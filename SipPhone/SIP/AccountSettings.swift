@@ -19,17 +19,22 @@ struct AccountSettings: Codable, Equatable {
 
     var isComplete: Bool { !username.isEmpty && !domain.isEmpty }
 
-    /// Base URL of the PBX web interface: the web address if set, otherwise https://<SIP host>.
-    var webBaseURL: URL? {
-        var s = (webAddress ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if s.isEmpty {
-            guard let host = domain.split(separator: ":").first, !host.isEmpty else { return nil }
-            s = "https://\(host)"
-        } else if !s.contains("://") {
-            s = "https://" + s
+    /// Ports tried for the PBX web interface when no web address is entered.
+    static let defaultWebPorts = [4443, 443]
+
+    /// Where to look for the PBX web interface, in order. A web address typed in the Account tab is used
+    /// alone; otherwise https://<SIP host>:4443, then https://<SIP host> (443, MikoPBX's default).
+    var webBaseCandidates: [URL] {
+        var typed = (webAddress ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !typed.isEmpty {
+            if !typed.contains("://") { typed = "https://" + typed }
+            while typed.hasSuffix("/") { typed.removeLast() }
+            return URL(string: typed).map { [$0] } ?? []
         }
-        while s.hasSuffix("/") { s.removeLast() }
-        return URL(string: s)
+        guard let host = domain.split(separator: ":").first, !host.isEmpty else { return [] }
+        return Self.defaultWebPorts.compactMap { port in
+            URL(string: port == 443 ? "https://\(host)" : "https://\(host):\(port)")
+        }
     }
 
     private static let defaultsKey = "sip.account"

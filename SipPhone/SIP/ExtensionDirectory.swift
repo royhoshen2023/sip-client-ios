@@ -29,14 +29,44 @@ final class ExtensionDirectoryClient: NSObject, URLSessionDelegate {
     private var trustedHost: String?
     private lazy var session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil)
 
+    private static let workingBaseKey = "directory.workingBase"
+
+    /// Tries each possible PBX web address (the one that worked last time first) until one answers
+    /// with the extension list. A wrong password stops the search: that address is the PBX.
     func fetch(_ settings: AccountSettings) async throws -> [DirectoryEntry] {
-        guard settings.isComplete, let base = settings.webBaseURL,
-              let url = URL(string: base.absoluteString + "/pbxcore/api/sipphone/extensions") else {
+        guard settings.isComplete else { throw DirectoryError.notConfigured }
+        var candidates = settings.webBaseCandidates
+        guard !candidates.isEmpty else { throw DirectoryError.notConfigured }
+        if let saved = UserDefaults.standard.string(forKey: Self.workingBaseKey),
+           let index = candidates.firstIndex(where: { $0.absoluteString == saved }) {
+            candidates.insert(candidates.remove(at: index), at: 0)
+        }
+
+        var firstPbxError: Error?   // an answer from something that looked like the PBX
+        var lastError: Error = DirectoryError.notConfigured
+        for base in candidates {
+            do {
+                let entries = try await fetch(from: base, settings: settings)
+                UserDefaults.standard.set(base.absoluteString, forKey: Self.workingBaseKey)
+                return entries
+            } catch DirectoryError.unauthorized {
+                throw DirectoryError.unauthorized
+            } catch {
+                NSLog("SipPhone: extension list not at \(base): \(error)")
+                if firstPbxError == nil, error is DirectoryError { firstPbxError = error }
+                lastError = error
+            }
+        }
+        throw firstPbxError ?? lastError
+    }
+
+    private func fetch(from base: URL, settings: AccountSettings) async throws -> [DirectoryEntry] {
+        guard let url = URL(string: base.absoluteString + "/pbxcore/api/sipphone/extensions") else {
             throw DirectoryError.notConfigured
         }
         lock.withLock { trustedHost = base.host }
 
-        var request = URLRequest(url: url, timeoutInterval: 15)
+        var request = URLRequest(url: url, timeoutInterval: 8)
         let credentials = Data("\(settings.username):\(settings.password)".utf8).base64EncodedString()
         request.setValue("Basic \(credentials)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
