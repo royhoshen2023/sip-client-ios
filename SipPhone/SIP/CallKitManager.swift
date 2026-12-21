@@ -167,6 +167,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
             } else {
                 // Keep the call alive and let the in-app screen ring instead.
                 self.sip.reportProblem("CallKit: \(why) – answer in the app")
+                DispatchQueue.main.async { MissedCallNotifier.shared.notifyIncoming(from: remote) }
             }
         }
     }

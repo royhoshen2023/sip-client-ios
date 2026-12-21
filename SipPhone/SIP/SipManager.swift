@@ -297,6 +297,9 @@ final class SipManager: ObservableObject {
             case .PushIncomingReceived, .IncomingReceived:
                 if self.phase != .incoming { self.lastCallError = nil }
                 self.phase = .incoming; self.remoteParty = remote
+                if state == .IncomingReceived, !CallKitManager.isAvailable {
+                    MissedCallNotifier.shared.notifyIncoming(from: remote)
+                }
             case .OutgoingInit:
                 self.lastCallError = nil
                 self.phase = .outgoing; self.remoteParty = remote
@@ -304,8 +307,10 @@ final class SipManager: ObservableObject {
                 self.phase = .outgoing; self.remoteParty = remote
             case .Connected, .StreamsRunning:
                 self.phase = .active
+                MissedCallNotifier.shared.clearIncoming()
             case .End, .Error:
                 self.phase = .ended
+                MissedCallNotifier.shared.clearIncoming()
                 if let info = call.errorInfo, info.protocolCode >= 300 {
                     let phrase = (info.phrase ?? "").isEmpty ? Self.describe(info.protocolCode) : info.phrase!
                     self.lastCallError = "\(info.protocolCode) \(phrase)"

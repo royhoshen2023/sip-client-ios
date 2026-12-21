@@ -13,6 +13,8 @@ final class MissedCallNotifier: NSObject, ObservableObject, UNUserNotificationCe
     private let center = UNUserNotificationCenter.current()
     private static let category = "MISSED_CALL"
     private static let callBack = "CALL_BACK"
+    private static let incomingCategory = "INCOMING_CALL"
+    private static let incomingId = "incoming-call"
 
     func start() {
         center.delegate = self
@@ -20,6 +22,8 @@ final class MissedCallNotifier: NSObject, ObservableObject, UNUserNotificationCe
                                             options: [.foreground], icon: UNNotificationActionIcon(systemImageName: "phone.fill"))
         center.setNotificationCategories([
             UNNotificationCategory(identifier: Self.category, actions: [callBack], intentIdentifiers: [],
+                                   options: [.allowInCarPlay]),
+            UNNotificationCategory(identifier: Self.incomingCategory, actions: [], intentIdentifiers: [],
                                    options: [.allowInCarPlay])
         ])
         center.requestAuthorization(options: [.alert, .badge, .sound]) { granted, error in
@@ -60,6 +64,28 @@ final class MissedCallNotifier: NSObject, ObservableObject, UNUserNotificationCe
         }
     }
 
+    /// Fallback "Incoming call" banner for when the system call screen can't be used
+    /// (the Simulator, or iOS refused the CallKit call). Only posted while the app isn't on screen,
+    /// because the app's own call screen already shows the call then. Call on the main thread.
+    func notifyIncoming(from caller: String) {
+        guard UIApplication.shared.applicationState != .active else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Incoming call"
+        content.body = "\(caller) is calling – tap to answer"
+        content.sound = .default
+        content.categoryIdentifier = Self.incomingCategory
+        NSLog("SipPhone: posting incoming-call banner (no system call screen)")
+        center.add(UNNotificationRequest(identifier: Self.incomingId, content: content, trigger: nil)) { error in
+            if let error { NSLog("SipPhone: incoming-call banner failed: \(error)") }
+        }
+    }
+
+    /// Removes the incoming-call banner once the call is answered or over.
+    func clearIncoming() {
+        center.removeDeliveredNotifications(withIdentifiers: [Self.incomingId])
+        center.removePendingNotificationRequests(withIdentifiers: [Self.incomingId])
+    }
+
     /// Clears the app-icon badge and the missed-call banners (when Recents is opened).
     func clearMissed() {
         center.removeAllDeliveredNotifications()
@@ -78,7 +104,9 @@ final class MissedCallNotifier: NSObject, ObservableObject, UNUserNotificationCe
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let number = response.notification.request.content.userInfo["number"] as? String
         DispatchQueue.main.async {
-            if response.actionIdentifier == Self.callBack, let number {
+            if response.notification.request.content.categoryIdentifier == Self.incomingCategory {
+                // Opening the app is enough: its call screen is already ringing.
+            } else if response.actionIdentifier == Self.callBack, let number {
                 SipManager.shared.dial(number)
             } else {
                 self.openRecents = true
