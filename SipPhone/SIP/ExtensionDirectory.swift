@@ -31,6 +31,10 @@ final class ExtensionDirectoryClient: NSObject, URLSessionDelegate {
 
     private static let workingBaseKey = "directory.workingBase"
 
+    func forgetWorkingAddress() {
+        UserDefaults.standard.removeObject(forKey: Self.workingBaseKey)
+    }
+
     /// Tries each possible PBX web address (the one that worked last time first) until one answers
     /// with the extension list. A wrong password stops the search: that address is the PBX.
     func fetch(_ settings: AccountSettings) async throws -> [DirectoryEntry] {

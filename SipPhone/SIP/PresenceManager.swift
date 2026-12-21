@@ -81,6 +81,17 @@ final class PresenceManager: ObservableObject {
         }
     }
 
+    /// Forgets the extension list and stops all status subscriptions (on unregister or account change).
+    func clearDirectory() {
+        DispatchQueue.main.async { [self] in
+            unsubscribeAll()
+            setWatched([])
+            directoryError = nil
+            directoryLoadedAt = nil
+            ExtensionDirectoryClient.shared.forgetWorkingAddress()
+        }
+    }
+
     private func applyDirectory(_ entries: [DirectoryEntry]) {
         let list = entries.prefix(Self.maxWatched).map {
             WatchedExtension(number: $0.number, name: $0.name, pbxStatus: $0.status)

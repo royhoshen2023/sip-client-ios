@@ -107,6 +107,14 @@ final class SipManager: ObservableObject {
         guard settings.isComplete else { return }
         unregister(removeOnly: true)
 
+        // Another extension or PBX: the old extension list doesn't belong to it.
+        let identity = "\(settings.username)@\(settings.domain)".lowercased()
+        let lastIdentityKey = "sip.lastRegisteredIdentity"
+        if let last = UserDefaults.standard.string(forKey: lastIdentityKey), last != identity {
+            PresenceManager.shared.clearDirectory()
+        }
+        UserDefaults.standard.set(identity, forKey: lastIdentityKey)
+
         do {
             let s = settings
             let host = s.domain.split(separator: ":").first.map(String.init) ?? s.domain
@@ -151,7 +159,10 @@ final class SipManager: ObservableObject {
             core.removeAccount(account: account)
         }
         core.clearAllAuthInfo()
-        if !removeOnly { isRegistered = false; registrationText = "Not registered" }
+        if !removeOnly {
+            isRegistered = false; registrationText = "Not registered"
+            PresenceManager.shared.clearDirectory()   // the list belongs to the account just signed out
+        }
     }
 
     private func handleRegistration(state: RegistrationState, message: String) {
