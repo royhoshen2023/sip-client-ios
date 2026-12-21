@@ -65,11 +65,13 @@ final class PresenceManager: ObservableObject {
     @MainActor
     func refreshDirectory() async {
         let settings = SipManager.shared.settings
-        guard settings.isComplete, !isLoadingDirectory else { return }
+        // Only while signed in: after Unregister the saved password must not bring the list back.
+        guard settings.isComplete, isActive, !isLoadingDirectory else { return }
         isLoadingDirectory = true
         defer { isLoadingDirectory = false }
         do {
             let entries = try await ExtensionDirectoryClient.shared.fetch(settings)
+            guard isActive else { return }   // signed out while loading
             applyDirectory(entries)
             directoryError = nil
             directoryLoadedAt = Date()
@@ -81,10 +83,15 @@ final class PresenceManager: ObservableObject {
         }
     }
 
-    /// Forgets the extension list and stops all status subscriptions (on unregister or account change).
-    func clearDirectory() {
+    /// Called when the account is removed (unregister, or before registering again). linphone doesn't
+    /// always report a removed account as signed out, so status subscriptions are stopped here directly;
+    /// otherwise they keep retrying without credentials and every extension shows "Error 401".
+    /// With `clearList`, the extension list and the remembered PBX web address are forgotten too.
+    func accountRemoved(clearList: Bool) {
         DispatchQueue.main.async { [self] in
+            isActive = false
             unsubscribeAll()
+            guard clearList else { return }
             setWatched([])
             directoryError = nil
             directoryLoadedAt = nil
@@ -179,6 +186,9 @@ final class PresenceManager: ObservableObject {
                 NSLog("SipPhone: presence subscription for \(number) failed with \(code)")
                 if code == 404 {
                     self.presence[number] = .notFound
+                } else if code == 401 || code == 407 || !self.isActive {
+                    // No credentials (signed out): not an extension problem, and retrying can't help.
+                    self.presence[number] = nil
                 } else {
                     self.presence[number] = .failed(code > 0 ? "Error \(code)" : "No answer")
                     self.retryLater(number)

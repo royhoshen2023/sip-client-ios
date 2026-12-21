@@ -111,7 +111,7 @@ final class SipManager: ObservableObject {
         let identity = "\(settings.username)@\(settings.domain)".lowercased()
         let lastIdentityKey = "sip.lastRegisteredIdentity"
         if let last = UserDefaults.standard.string(forKey: lastIdentityKey), last != identity {
-            PresenceManager.shared.clearDirectory()
+            PresenceManager.shared.accountRemoved(clearList: true)
         }
         UserDefaults.standard.set(identity, forKey: lastIdentityKey)
 
@@ -151,6 +151,8 @@ final class SipManager: ObservableObject {
     }
 
     func unregister(removeOnly: Bool = false) {
+        // Stop status subscriptions before the credentials go; Unregister also forgets the extension list.
+        PresenceManager.shared.accountRemoved(clearList: !removeOnly)
         for account in core.accountList {
             if !removeOnly, let p = account.params?.clone() {
                 p.registerEnabled = false
@@ -161,7 +163,6 @@ final class SipManager: ObservableObject {
         core.clearAllAuthInfo()
         if !removeOnly {
             isRegistered = false; registrationText = "Not registered"
-            PresenceManager.shared.clearDirectory()   // the list belongs to the account just signed out
         }
     }
 

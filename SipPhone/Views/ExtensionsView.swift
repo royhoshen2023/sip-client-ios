@@ -78,6 +78,10 @@ struct ExtensionsView: View {
             if presence.isLoadingDirectory {
                 ProgressView()
                 Text("Loading extensions…").foregroundStyle(.secondary)
+            } else if !presence.isActive {
+                Image(systemName: "person.3").font(.system(size: 48)).foregroundStyle(.secondary)
+                Text("Register your SIP account in the Account tab to see your PBX's extensions.")
+                    .multilineTextAlignment(.center).foregroundStyle(.secondary)
             } else {
                 Image(systemName: "person.3").font(.system(size: 48)).foregroundStyle(.secondary)
                 Text(presence.directoryError ?? "No extensions yet.")
