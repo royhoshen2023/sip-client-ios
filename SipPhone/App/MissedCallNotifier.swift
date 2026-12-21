@@ -38,8 +38,25 @@ final class MissedCallNotifier: NSObject, ObservableObject, UNUserNotificationCe
         content.threadIdentifier = "missed-calls"
         content.userInfo = ["number": record.number]
         let request = UNNotificationRequest(identifier: record.id.uuidString, content: content, trigger: nil)
+        NSLog("SipPhone: posting missed-call notification for \(record.number)")
+        center.getNotificationSettings { settings in
+            func text(_ s: UNNotificationSetting) -> String {
+                switch s { case .enabled: return "on"; case .disabled: return "OFF"; default: return "n/a" }
+            }
+            let status: String
+            switch settings.authorizationStatus {
+            case .authorized: status = "allowed"
+            case .denied: status = "DENIED"
+            case .notDetermined: status = "never asked"
+            case .provisional: status = "provisional (quiet)"
+            case .ephemeral: status = "ephemeral"
+            @unknown default: status = "unknown"
+            }
+            NSLog("SipPhone: notification settings - permission \(status), banners \(text(settings.alertSetting)), lock screen \(text(settings.lockScreenSetting)), notification centre \(text(settings.notificationCenterSetting)), sound \(text(settings.soundSetting))")
+        }
         center.add(request) { error in
             if let error { NSLog("SipPhone: missed-call notification failed: \(error)") }
+            else { NSLog("SipPhone: missed-call notification delivered to iOS") }
         }
     }
 
