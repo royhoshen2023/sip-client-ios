@@ -1,4 +1,4 @@
-{{ form('module-sip-phone-push/module-sip-phone-push/save', 'role': 'form', 'class': 'ui large form', 'id': 'module-sip-phone-push-form') }}
+{{ form(['action': 'module-sip-phone-push/module-sip-phone-push/save', 'method': 'post', 'role': 'form', 'class': 'ui large form', 'id': 'module-sip-phone-push-form']) }}
     {{ form.render('id') }}
 
     <div class="ui info message">
@@ -31,7 +31,7 @@
     </div>
 
     {{ partial("partials/submitbutton", ['indexurl': 'module-sip-phone-push/module-sip-phone-push/index']) }}
-{{ endform() }}
+</form>
 
 <h4 class="ui dividing header">{{ t._('module_sipphonepush_DevicesHeader') }}</h4>
 {% if devices|length == 0 %}
