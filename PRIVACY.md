@@ -10,8 +10,7 @@ with us, no analytics, no advertising and no tracking.
 
 The app stores these on your device only:
 
-- **Your SIP account settings:** extension number, PBX address, display name, transport and
-  optional PBX web address. Your **SIP password** is kept in the iPhone's Keychain.
+- **Your SIP account settings:** extension number, PBX address and transport. Your **SIP password** is kept in the iPhone's Keychain.
 - **Your call history** (Recents): number, name, time, length and outcome of each call.
 - **The extension list** last downloaded from your PBX, so the Extensions tab opens quickly.
 

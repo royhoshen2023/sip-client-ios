@@ -123,7 +123,6 @@ final class SipManager: ObservableObject {
             let params = try core.createAccountParams()
 
             let identity = try Factory.Instance.createAddress(addr: "sip:\(s.username)@\(s.domain)")
-            if !s.displayName.isEmpty { try identity.setDisplayname(newValue: s.displayName) }
             try params.setIdentityaddress(newValue: identity)
 
             let server = try Factory.Instance.createAddress(addr: "sip:\(s.domain)")

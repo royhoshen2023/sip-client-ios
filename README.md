@@ -64,9 +64,9 @@ offline or disabled**. Tap the phone button to call one, pull down to reload, or
   with its own extension number and SIP password, so no API key is needed. It reloads when the tab opens and every 5 minutes.
 - **Live status** comes from SIP presence: the app sends a `SUBSCRIBE` (`Event: presence`) for each extension, and
   the PBX pushes changes immediately.
-- The app finds the PBX web interface by itself: it tries `https://<SIP host>:4443`, then `https://<SIP host>`
-  (port 443), and remembers the one that works. If yours is elsewhere (another host or port), type it in
-  **Account → PBX web address**; then only that address is used. Self-signed certificates are accepted for that host only.
+- The app finds the PBX web interface by itself on the SIP server's host: it tries `https://<SIP host>` (port 443),
+  then `https://<SIP host>:4443`, and remembers the one that works. The web interface must be on one of these
+  ports. Self-signed certificates are accepted for that host only.
 - The MikoPBX firewall must allow the **WEB** service from the phone's network.
 
 ## Deploying

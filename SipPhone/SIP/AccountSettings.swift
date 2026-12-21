@@ -10,29 +10,21 @@ enum SipTransport: String, CaseIterable, Identifiable, Codable {
 struct AccountSettings: Codable, Equatable {
     var username = ""
     var domain = ""          // PBX / registrar host or IP, optionally with :port
-    var displayName = ""
     var transport: SipTransport = .udp
-    var webAddress: String?  // MikoPBX web interface, if not https://<SIP server host>
     var password = ""        // not encoded; loaded from Keychain
 
-    private enum CodingKeys: String, CodingKey { case username, domain, displayName, transport, webAddress }
+    private enum CodingKeys: String, CodingKey { case username, domain, transport }
 
     var isComplete: Bool { !username.isEmpty && !domain.isEmpty }
 
-    /// Ports tried for the PBX web interface when no web address is entered.
-    static let defaultWebPorts = [4443, 443]
+    /// Ports tried for the PBX web interface: 443 (MikoPBX's default HTTPS port), then 4443.
+    static let webPorts = [443, 4443]
 
-    /// Where to look for the PBX web interface, in order. A web address typed in the Account tab is used
-    /// alone; otherwise https://<SIP host>:4443, then https://<SIP host> (443, MikoPBX's default).
+    /// Where to look for the PBX web interface, in order: https://<SIP host>, then https://<SIP host>:4443.
+    /// The one that answers is remembered and tried first next time.
     var webBaseCandidates: [URL] {
-        var typed = (webAddress ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if !typed.isEmpty {
-            if !typed.contains("://") { typed = "https://" + typed }
-            while typed.hasSuffix("/") { typed.removeLast() }
-            return URL(string: typed).map { [$0] } ?? []
-        }
         guard let host = domain.split(separator: ":").first, !host.isEmpty else { return [] }
-        return Self.defaultWebPorts.compactMap { port in
+        return Self.webPorts.compactMap { port in
             URL(string: port == 443 ? "https://\(host)" : "https://\(host):\(port)")
         }
     }
