@@ -13,6 +13,43 @@ class SipPhonePushConf extends ConfigClass
 {
     public const CONTEXT = 'sipphone-push';
 
+    /** Extensions that use the iPhone app (have a push token), loaded once per config run. */
+    private ?array $appExtensions = null;
+
+    /**
+     * Keeps iPhone-app extensions "online" while the app sleeps in the background.
+     *
+     * iOS suspends the app soon after it leaves the screen, so it can't answer Asterisk's
+     * qualify OPTIONS. MikoPBX would then mark the contact unavailable and remove it
+     * (remove_unavailable), so the extension shows offline. For extensions that registered
+     * from the app, qualify is turned off: the contact stays until its registration expires,
+     * and an incoming call wakes the phone with a VoIP push first (see the AGI script).
+     */
+    public function overridePJSIPOptions(string $extension, array $options): array
+    {
+        if (($options['type'] ?? '') !== 'aor' || !in_array($extension, $this->appExtensions(), true)) {
+            return $options;
+        }
+        $options['qualify_frequency'] = '0';
+        $options['remove_unavailable'] = 'no';
+        return $options;
+    }
+
+    private function appExtensions(): array
+    {
+        if ($this->appExtensions === null) {
+            $this->appExtensions = [];
+            try {
+                if ((new PushSender())->isConfigured()) {
+                    $this->appExtensions = PushSender::extensionsWithTokens();
+                }
+            } catch (\Throwable $e) {
+                // Module not set up yet: leave the PBX defaults.
+            }
+        }
+        return $this->appExtensions;
+    }
+
     /**
      * Runs in [internal-users] after the extension is known to exist, before busy checks and Dial.
      */

@@ -15,6 +15,13 @@ lock screen and Home Screen even when the app is closed.
 4. MikoPBX then dials the extension as usual, now reaching the woken app. The app has already shown
    the iOS call screen when the push arrived and attaches the call to it.
 
+**Staying online in the background (v1.3.0):** iOS suspends the app shortly after it leaves the
+screen, so it can't answer Asterisk's qualify OPTIONS, and MikoPBX would mark the extension offline
+and drop its contact. For extensions that registered from the app, the module turns qualify off
+(`qualify_frequency = 0`, `remove_unavailable = no`), so the extension stays online (BLF idle) until
+its registration expires, and calls still wake the phone with a push. PJSIP is reloaded once,
+automatically, the first time an extension registers from the app.
+
 Extensions without the app are not affected: no token, no push, no wait. Extensions already on a
 call or ringing are not pushed.
 

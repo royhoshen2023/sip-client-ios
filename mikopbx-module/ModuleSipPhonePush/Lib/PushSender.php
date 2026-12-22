@@ -154,6 +154,25 @@ class PushSender
         return $targets;
     }
 
+    /**
+     * Extensions with a recent push token, i.e. that registered from the iPhone app.
+     *
+     * @return string[]
+     */
+    public static function extensionsWithTokens(): array
+    {
+        $records = PushTokens::find([
+            'conditions' => 'updated_at > :since:',
+            'bind'       => ['since' => time() - self::TOKEN_MAX_AGE],
+            'columns'    => 'extension',
+        ]);
+        $extensions = [];
+        foreach ($records as $record) {
+            $extensions[(string)$record->extension] = true;
+        }
+        return array_keys($extensions);
+    }
+
     public static function forgetToken(string $extension, string $token): void
     {
         $record = PushTokens::findFirst([
