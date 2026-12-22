@@ -31,7 +31,7 @@ class ModuleSipPhonePushController extends BaseController
         $settings = ModuleSipPhonePush::findFirst();
         if ($settings === null) {
             $settings = new ModuleSipPhonePush();
-            $settings->wait_seconds = 10;
+            $settings->wait_seconds = 20;
         }
         $this->view->form = new ModuleSipPhonePushForm($settings);
         $this->view->keyIsSet = trim((string)$settings->auth_key) !== '';
@@ -68,7 +68,7 @@ class ModuleSipPhonePushController extends BaseController
         if ($newKey !== '') {
             $record->auth_key = $newKey;
         }
-        $record->wait_seconds = max(3, min(30, (int)($data['wait_seconds'] ?? 10)));
+        $record->wait_seconds = max(3, min(30, (int)($data['wait_seconds'] ?? 20)));
 
         $this->saveEntity($record);
     }

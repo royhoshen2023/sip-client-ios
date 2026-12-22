@@ -42,8 +42,8 @@ class PushSender
 
     public function waitSeconds(): int
     {
-        $seconds = (int)($this->settings->wait_seconds ?? 10);
-        return max(3, min(30, $seconds ?: 10));
+        $seconds = (int)($this->settings->wait_seconds ?? 20);
+        return max(3, min(30, $seconds ?: 20));
     }
 
     // MARK: - Contacts and tokens

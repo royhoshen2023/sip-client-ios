@@ -11,7 +11,7 @@ lock screen and Home Screen even when the app is closed.
    registration expires.
 3. When an extension is dialed (`[internal-users]`, just before MikoPBX's busy check and Dial), the
    module sends a VoIP push to each of its devices with a token, plays ringing to the caller and waits
-   until the phone registers again (at most the configured number of seconds, default 10).
+   until the phone registers again (at most the configured number of seconds, default 20).
 4. MikoPBX then dials the extension as usual, now reaching the woken app. The app has already shown
    the iOS call screen when the push arrived and attaches the call to it.
 

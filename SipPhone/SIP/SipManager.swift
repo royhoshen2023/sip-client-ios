@@ -206,6 +206,9 @@ final class SipManager: ObservableObject {
 
     /// A VoIP push arrived: register right away so the PBX sees the app is awake and dials it.
     func wakeForPush() {
+        // Force a fresh REGISTER even if linphone thinks it is still registered: while the app was
+        // suspended the PBX may have dropped the contact, and it waits for this REGISTER before dialing.
+        NSLog("SipPhone: push woke the app, re-registering (account state: \(core.defaultAccount?.state ?? .None))")
         core.refreshRegisters()
     }
 

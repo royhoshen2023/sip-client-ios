@@ -21,7 +21,7 @@ class ModuleSipPhonePushForm extends BaseForm
         $this->add(new Numeric('wait_seconds', [
             'maxlength' => 2,
             'style'     => 'width: 80px;',
-            'value'     => $entity->wait_seconds ?? 10,
+            'value'     => $entity->wait_seconds ?? 20,
         ]));
     }
 }
