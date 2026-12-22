@@ -50,7 +50,7 @@ try {
         if ($pending !== [] && time() - $last > 3600) {
             file_put_contents($stamp, (string)time());
             SystemMessages::sysLogMsg(PushSender::LOG_TAG,
-                'Qualify still on for iPhone extensions ' . implode(', ', $pending) . ', reloading PJSIP', LOG_INFO);
+                'Qualify still on for iPhone extensions ' . implode(', ', $pending) . ', reloading PJSIP', LOG_WARNING);
             \MikoPBX\Core\Asterisk\Configs\SIPConf::reload();
         }
     }

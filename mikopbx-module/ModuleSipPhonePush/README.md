@@ -55,6 +55,20 @@ fail2ban blocks brute-force attempts. Each entry returns `number`, `name` and `s
 
 ## Troubleshooting
 
+Over SSH, the diagnostics script shows what the module sees and can send a test push:
+
+```
+cd /storage/usbdisk1/mikopbx/custom_modules/ModuleSipPhonePush
+php -f bin/diagnose.php 201          # overview + extension 201's registrations
+php -f bin/diagnose.php 201 push     # test push: the iPhone should ring for ~25 s
+php -f bin/diagnose.php 201 reload   # regenerate pjsip.conf and show 201's qualify settings
+```
+
+**HTTP/2:** APNs only accepts HTTP/2. If PHP's libcurl can't do it (common on MikoPBX), the module
+uses the bundled `bin/apns-send-amd64` / `apns-send-arm64` helper (Go, static; source in
+`mikopbx-module/apns-helper`, rebuild with its `build.sh`).
+
+
 MikoPBX's system log (**System → System logs**, file `messages`) has lines tagged `ModuleSipPhonePush`:
 - `APNs rejected push … BadDeviceToken`: the build type and APNs environment don't match. Xcode builds
   use the sandbox; TestFlight and App Store builds use production. The app tells the module which.

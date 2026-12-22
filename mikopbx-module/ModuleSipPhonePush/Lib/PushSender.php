@@ -23,6 +23,9 @@ class PushSender
 
     private ?ModuleSipPhonePush $settings;
 
+    /** What the last send() got back from APNs, e.g. "HTTP 200" or "HTTP 400 BadDeviceToken" (for diagnostics). */
+    public string $lastResult = '';
+
     public function __construct()
     {
         $settings = ModuleSipPhonePush::findFirst();
@@ -273,24 +276,54 @@ class PushSender
      */
     public function send(array $target, array $payload): string
     {
-        if (!defined('CURL_HTTP_VERSION_2_0')
-            || !(curl_version()['features'] & CURL_VERSION_HTTP2)) {
-            SystemMessages::sysLogMsg(self::LOG_TAG, 'libcurl has no HTTP/2 support; APNs needs it', LOG_ERR);
-            return 'error';
-        }
         try {
             $jwt = $this->providerToken();
         } catch (\Throwable $e) {
             SystemMessages::sysLogMsg(self::LOG_TAG, 'APNs key error: ' . $e->getMessage(), LOG_ERR);
+            $this->lastResult = 'APNs key error: ' . $e->getMessage();
             return 'error';
         }
 
         $host = $target['provider'] === 'apns.dev' ? 'api.sandbox.push.apple.com' : 'api.push.apple.com';
+        $json = (string)json_encode($payload);
+        if (self::curlHasHttp2()) {
+            [$code, $body, $error] = self::postWithCurl($host, $target, $jwt, $json);
+        } else {
+            // MikoPBX's libcurl is often built without HTTP/2, which APNs requires: use the bundled helper.
+            [$code, $body, $error] = self::postWithHelper($host, $target, $jwt, $json);
+        }
+
+        $reason = (string)(json_decode((string)$body, true)['reason'] ?? $error);
+        $this->lastResult = trim("HTTP {$code} {$reason}");
+        if ($code === 200) {
+            return 'ok';
+        }
+        $short = substr($target['token'], 0, 8);
+        SystemMessages::sysLogMsg(self::LOG_TAG, "APNs rejected push to {$short}…: HTTP {$code} {$reason}", LOG_WARNING);
+
+        if ($reason === 'ExpiredProviderToken' || $reason === 'InvalidProviderToken') {
+            @unlink(self::jwtCachePath());
+        }
+        if ($code === 410 || in_array($reason, ['BadDeviceToken', 'Unregistered', 'DeviceTokenNotForTopic'], true)) {
+            return 'invalid';
+        }
+        return 'error';
+    }
+
+    private static function curlHasHttp2(): bool
+    {
+        return function_exists('curl_version') && defined('CURL_HTTP_VERSION_2_0') && defined('CURL_VERSION_HTTP2')
+            && (curl_version()['features'] & CURL_VERSION_HTTP2);
+    }
+
+    /** @return array{0:int,1:string,2:string} HTTP code, body, error */
+    private static function postWithCurl(string $host, array $target, string $jwt, string $json): array
+    {
         $ch = curl_init("https://{$host}/3/device/{$target['token']}");
         curl_setopt_array($ch, [
             CURLOPT_HTTP_VERSION   => CURL_HTTP_VERSION_2_0,
             CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => json_encode($payload),
+            CURLOPT_POSTFIELDS     => $json,
             CURLOPT_HTTPHEADER     => [
                 'authorization: bearer ' . $jwt,
                 'apns-topic: ' . $target['topic'],
@@ -307,21 +340,59 @@ class PushSender
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $error = curl_error($ch);
         curl_close($ch);
+        return [$code, (string)$body, $error];
+    }
 
-        if ($code === 200) {
-            return 'ok';
+    /** The bundled apns-send binary for this CPU, made executable; null if there is none. */
+    public static function helperPath(): ?string
+    {
+        $arch = match (php_uname('m')) {
+            'x86_64', 'amd64' => 'amd64',
+            'aarch64', 'arm64' => 'arm64',
+            default => '',
+        };
+        $path = dirname(__DIR__) . "/bin/apns-send-{$arch}";
+        if ($arch === '' || !is_file($path)) {
+            return null;
         }
-        $reason = (string)(json_decode((string)$body, true)['reason'] ?? $error);
-        $short = substr($target['token'], 0, 8);
-        SystemMessages::sysLogMsg(self::LOG_TAG, "APNs rejected push to {$short}…: HTTP {$code} {$reason}", LOG_WARNING);
+        if (!is_executable($path)) {
+            @chmod($path, 0755);
+        }
+        return is_executable($path) ? $path : null;
+    }
 
-        if ($reason === 'ExpiredProviderToken' || $reason === 'InvalidProviderToken') {
-            @unlink(self::jwtCachePath());
+    /** @return array{0:int,1:string,2:string} HTTP code, body, error */
+    private static function postWithHelper(string $host, array $target, string $jwt, string $json): array
+    {
+        $helper = self::helperPath();
+        if ($helper === null) {
+            return [0, '', 'libcurl has no HTTP/2 and no apns-send helper for ' . php_uname('m')];
         }
-        if ($code === 410 || in_array($reason, ['BadDeviceToken', 'Unregistered', 'DeviceTokenNotForTopic'], true)) {
-            return 'invalid';
+        $cmd = [$helper, $host, (string)$target['token'], (string)$target['topic']];
+        $env = ['APNS_JWT' => $jwt, 'PATH' => '/usr/bin:/bin'];
+        // Point Go at the same CA bundle PHP's OpenSSL uses, in case it's not in a standard place.
+        $locations = function_exists('openssl_get_cert_locations') ? openssl_get_cert_locations() : [];
+        foreach ([ini_get('curl.cainfo'), ini_get('openssl.cafile'), $locations['default_cert_file'] ?? ''] as $ca) {
+            if (is_string($ca) && $ca !== '' && is_file($ca)) {
+                $env['SSL_CERT_FILE'] = $ca;
+                break;
+            }
         }
-        return 'error';
+        $proc = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
+        if (!is_resource($proc)) {
+            return [0, '', 'could not start apns-send'];
+        }
+        fwrite($pipes[0], $json);
+        fclose($pipes[0]);
+        $out = (string)stream_get_contents($pipes[1]);
+        $err = trim((string)stream_get_contents($pipes[2]));
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        proc_close($proc);
+
+        $parts = explode("\n", $out, 2);
+        $code = ctype_digit(trim($parts[0])) ? (int)trim($parts[0]) : 0;
+        return [$code, $parts[1] ?? '', $err !== '' ? $err : ($code === 0 ? 'apns-send failed' : '')];
     }
 
     // MARK: - APNs provider token (JWT, ES256)
