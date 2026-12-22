@@ -79,7 +79,7 @@ final class PresenceManager: ObservableObject {
         } catch let error as URLError where error.code == .cancelled {
         } catch {
             directoryError = error.localizedDescription
-            NSLog("SipPhone: loading the extension list failed: \(error)")
+            appLog("SipPhone: loading the extension list failed: \(error)")
         }
     }
 
@@ -163,7 +163,7 @@ final class PresenceManager: ObservableObject {
             presence[number] = .waiting
         } catch {
             presence[number] = .failed("Couldn't subscribe")
-            NSLog("SipPhone: presence subscribe to \(number) failed: \(error)")
+            appLog("SipPhone: presence subscribe to \(number) failed: \(error)")
         }
     }
 
@@ -183,7 +183,7 @@ final class PresenceManager: ObservableObject {
             case .Error:
                 self.subscriptions[number] = nil
                 let code = event.errorInfo?.protocolCode ?? 0
-                NSLog("SipPhone: presence subscription for \(number) failed with \(code)")
+                appLog("SipPhone: presence subscription for \(number) failed with \(code)")
                 if code == 404 {
                     self.presence[number] = .notFound
                 } else if code == 401 || code == 407 || !self.isActive {

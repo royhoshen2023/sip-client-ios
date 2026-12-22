@@ -1,6 +1,14 @@
 import Foundation
 import AVFAudio
 import linphonesw
+import os
+
+private let appLogger = Logger(subsystem: "com.royhoshen2023.sipphone", category: "SipPhone")
+
+/// Logs a line that shows in full in the Mac Console app (NSLog text appears there as <private>).
+func appLog(_ message: String) {
+    appLogger.notice("\(message, privacy: .public)")
+}
 
 enum CallPhase: Equatable {
     case idle, incoming, outgoing, active, ended
@@ -97,7 +105,7 @@ final class SipManager: ObservableObject {
         }
         ordered.sort { (preferred.firstIndex(of: $0.mimeType.uppercased()) ?? 99) < (preferred.firstIndex(of: $1.mimeType.uppercased()) ?? 99) }
         core.audioPayloadTypes = ordered + rest
-        NSLog("SipPhone: audio codecs: \(ordered.map { $0.mimeType }.joined(separator: ", "))")
+        appLog("SipPhone: audio codecs: \(ordered.map { $0.mimeType }.joined(separator: ", "))")
     }
 
     // MARK: - Registration
@@ -197,7 +205,7 @@ final class SipManager: ObservableObject {
     func setPushToken(_ token: String?) {
         guard token != pushToken else { return }
         pushToken = token
-        NSLog("SipPhone: VoIP push token \(token == nil ? "removed" : "received")")
+        appLog("SipPhone: VoIP push token \(token == nil ? "removed" : "received")")
         // Re-register with the new Contact parameters so the PBX learns the token.
         guard let account = core.defaultAccount, let params = account.params?.clone() else { return }
         params.contactUriParameters = pushContactParameters ?? ""
@@ -208,7 +216,7 @@ final class SipManager: ObservableObject {
     func wakeForPush() {
         // Force a fresh REGISTER even if linphone thinks it is still registered: while the app was
         // suspended the PBX may have dropped the contact, and it waits for this REGISTER before dialing.
-        NSLog("SipPhone: push woke the app, re-registering (account state: \(core.defaultAccount?.state ?? .None))")
+        appLog("SipPhone: push woke the app, re-registering (account state: \(core.defaultAccount?.state ?? .None))")
         core.refreshRegisters()
     }
 
@@ -290,7 +298,7 @@ final class SipManager: ObservableObject {
         let remote = call.remoteAddress?.displayName ?? call.remoteAddress?.username
             ?? call.remoteAddress?.asStringUriOnly() ?? "Unknown"
 
-        NSLog("SipPhone: call state -> \(state) (\(message)) dir=\(call.dir) reason=\(call.reason)")
+        appLog("SipPhone: call state -> \(state) (\(message)) dir=\(call.dir) reason=\(call.reason)")
         callKit.callStateChanged(call: call, state: state, remote: remote)
         if state == .Released { CallHistory.shared.add(from: call) }
 
@@ -319,7 +327,7 @@ final class SipManager: ObservableObject {
                 } else if state == .Error {
                     self.lastCallError = message.isEmpty ? "Call failed" : message
                 }
-                NSLog("SipPhone call ended: state=\(state) message=\(message) error=\(self.lastCallError ?? "-")")
+                appLog("SipPhone call ended: state=\(state) message=\(message) error=\(self.lastCallError ?? "-")")
                 // Close the call screen shortly after, even if linphone's Released event comes late or never.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.returnToIdleIfNoCalls() }
             case .Released:

@@ -56,7 +56,7 @@ final class ExtensionDirectoryClient: NSObject, URLSessionDelegate {
             } catch DirectoryError.unauthorized {
                 throw DirectoryError.unauthorized
             } catch {
-                NSLog("SipPhone: extension list not at \(base): \(error)")
+                appLog("SipPhone: extension list not at \(base): \(error)")
                 if firstPbxError == nil, error is DirectoryError { firstPbxError = error }
                 lastError = error
             }
@@ -88,7 +88,7 @@ final class ExtensionDirectoryClient: NSObject, URLSessionDelegate {
             return envelope.data
         }
         let snippet = String(decoding: data.prefix(300), as: UTF8.self)
-        NSLog("SipPhone: unexpected extension list reply from \(url): \(snippet)")
+        appLog("SipPhone: unexpected extension list reply from \(url): \(snippet)")
         // Without the SipPhone module, MikoPBX answers this address with its own page or error JSON.
         throw DirectoryError.moduleMissing
     }

@@ -27,8 +27,8 @@ final class MissedCallNotifier: NSObject, ObservableObject, UNUserNotificationCe
                                    options: [.allowInCarPlay])
         ])
         center.requestAuthorization(options: [.alert, .badge, .sound]) { granted, error in
-            if let error { NSLog("SipPhone: notification permission error: \(error)") }
-            NSLog("SipPhone: missed-call notifications \(granted ? "allowed" : "not allowed")")
+            if let error { appLog("SipPhone: notification permission error: \(error)") }
+            appLog("SipPhone: missed-call notifications \(granted ? "allowed" : "not allowed")")
         }
     }
 
@@ -42,7 +42,7 @@ final class MissedCallNotifier: NSObject, ObservableObject, UNUserNotificationCe
         content.threadIdentifier = "missed-calls"
         content.userInfo = ["number": record.number]
         let request = UNNotificationRequest(identifier: record.id.uuidString, content: content, trigger: nil)
-        NSLog("SipPhone: posting missed-call notification for \(record.number)")
+        appLog("SipPhone: posting missed-call notification for \(record.number)")
         center.getNotificationSettings { settings in
             func text(_ s: UNNotificationSetting) -> String {
                 switch s { case .enabled: return "on"; case .disabled: return "OFF"; default: return "n/a" }
@@ -56,11 +56,11 @@ final class MissedCallNotifier: NSObject, ObservableObject, UNUserNotificationCe
             case .ephemeral: status = "ephemeral"
             @unknown default: status = "unknown"
             }
-            NSLog("SipPhone: notification settings - permission \(status), banners \(text(settings.alertSetting)), lock screen \(text(settings.lockScreenSetting)), notification centre \(text(settings.notificationCenterSetting)), sound \(text(settings.soundSetting))")
+            appLog("SipPhone: notification settings - permission \(status), banners \(text(settings.alertSetting)), lock screen \(text(settings.lockScreenSetting)), notification centre \(text(settings.notificationCenterSetting)), sound \(text(settings.soundSetting))")
         }
         center.add(request) { error in
-            if let error { NSLog("SipPhone: missed-call notification failed: \(error)") }
-            else { NSLog("SipPhone: missed-call notification delivered to iOS") }
+            if let error { appLog("SipPhone: missed-call notification failed: \(error)") }
+            else { appLog("SipPhone: missed-call notification delivered to iOS") }
         }
     }
 
@@ -74,9 +74,9 @@ final class MissedCallNotifier: NSObject, ObservableObject, UNUserNotificationCe
         content.body = "\(caller) is calling – tap to answer"
         content.sound = .default
         content.categoryIdentifier = Self.incomingCategory
-        NSLog("SipPhone: posting incoming-call banner (no system call screen)")
+        appLog("SipPhone: posting incoming-call banner (no system call screen)")
         center.add(UNNotificationRequest(identifier: Self.incomingId, content: content, trigger: nil)) { error in
-            if let error { NSLog("SipPhone: incoming-call banner failed: \(error)") }
+            if let error { appLog("SipPhone: incoming-call banner failed: \(error)") }
         }
     }
 

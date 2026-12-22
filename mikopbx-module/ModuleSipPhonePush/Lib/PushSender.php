@@ -158,6 +158,27 @@ class PushSender
     }
 
     /**
+     * The tokens to push a call to. Each reinstall or new build of the app gets a new token,
+     * and old ones can still reach the same phone, which then rings once per token. So push
+     * only to the tokens in the extension's current contacts, or else to the newest stored one.
+     */
+    public static function callTargets(string $extension): array
+    {
+        $live = [];
+        foreach (self::getContacts($extension) as $contact) {
+            $target = self::parsePushParams($contact['uri']);
+            if ($target !== null) {
+                $live[$target['token']] = $target;
+            }
+        }
+        if ($live !== []) {
+            return array_values($live);
+        }
+        $stored = self::storedTargets($extension);
+        return $stored === [] ? [] : [$stored[0]];
+    }
+
+    /**
      * Extensions with a recent push token, i.e. that registered from the iPhone app.
      *
      * @return string[]
@@ -232,7 +253,7 @@ class PushSender
             'sentAt'    => time(),
         ];
         $sent = false;
-        foreach (self::storedTargets($extension) as $target) {
+        foreach (self::callTargets($extension) as $target) {
             $sent = $this->send($target, $payload) === 'ok' || $sent;
         }
         return $sent;
@@ -244,7 +265,7 @@ class PushSender
             return false;
         }
         self::rememberTokens($extension, self::getContacts($extension));
-        $targets = self::storedTargets($extension);
+        $targets = self::callTargets($extension);
         if (empty($targets)) {
             return false;
         }

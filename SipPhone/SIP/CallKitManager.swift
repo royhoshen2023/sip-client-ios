@@ -73,7 +73,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
             case .End, .Error, .Released:
                 // Ignore other calls (for example a second caller we turned away as busy).
                 guard let id = callUUID, isTracked(call) else { return }
-                NSLog("SipPhone: SIP call ended (\(state)), closing the call screen")
+                appLog("SipPhone: SIP call ended (\(state)), closing the call screen")
                 let reason: CXCallEndedReason
                 switch call.callLog?.status {
                 case .Missed?: reason = .unanswered
@@ -108,13 +108,14 @@ final class CallKitManager: NSObject, CXProviderDelegate {
 
         if callUUID != nil, !awaitingInvite {
             // Already on a call (one call at a time): turn the new caller away without touching the current one.
-            NSLog("SipPhone: second incoming call while busy, declining it")
+            appLog("SipPhone: second incoming call while busy, declining it")
             try? call.decline(reason: .Busy)
             return
         }
 
         if let until = declineNextInviteUntil, until > Date() {
             // The user already declined this call on the push screen.
+            appLog("SipPhone: INVITE for a call declined on the push screen, rejecting it (603)")
             declineNextInviteUntil = nil
             try? call.decline(reason: .Declined)
             return
@@ -122,7 +123,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
 
         if awaitingInvite, let id = callUUID {
             // The INVITE for the call we showed from a push: attach it to that CallKit call.
-            NSLog("SipPhone: INVITE matched to pushed call")
+            appLog("SipPhone: INVITE matched to pushed call")
             awaitingInvite = false
             pushTimeout?.cancel()
             sipCallId = callId
@@ -147,7 +148,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
         update.supportsUngrouping = false
 
         // iOS requires this to be called for every VoIP push, or it stops delivering them.
-        NSLog("SipPhone: reporting incoming call from \(remote) to CallKit")
+        appLog("SipPhone: reporting incoming call from \(remote) to CallKit")
         provider.reportNewIncomingCall(with: id, update: update) { [weak self] error in
             guard let self, let error else { return }
             let code = (error as? CXErrorCodeIncomingCallError)?.code
@@ -159,7 +160,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
             case .unentitled?: why = "app isn't allowed to report calls (check VoIP background mode)"
             default: why = error.localizedDescription
             }
-            NSLog("SipPhone: CallKit refused the incoming call: \(why) [\(error)]")
+            appLog("SipPhone: CallKit refused the incoming call: \(why) [\(error)]")
             self.callUUID = nil   // no system call screen for this call
             if code == .filteredByBlockList {
                 try? call.decline(reason: .Declined)
@@ -193,6 +194,15 @@ final class CallKitManager: NSObject, CXProviderDelegate {
         update.supportsGrouping = false
         update.supportsUngrouping = false
 
+        if let current = callUUID, let pushCallId, !pushCallId.isEmpty, pushCallId == self.pushCallId {
+            // The same call pushed again (the PBX knows more than one token for this phone).
+            // Report it under the UUID already on screen: CallKit answers "already exists",
+            // which satisfies iOS without a second call screen.
+            appLog("SipPhone: duplicate push for the call already on screen, ignoring it")
+            provider.reportNewIncomingCall(with: current, update: update) { _ in completion() }
+            return
+        }
+
         guard callUUID == nil else {
             // Already on a call: report the push and end it straight away, as iOS requires.
             provider.reportNewIncomingCall(with: id, update: update) { [weak self] _ in
@@ -202,7 +212,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
             return
         }
 
-        NSLog("SipPhone: VoIP push for a call from \(caller), waiting for the INVITE")
+        appLog("SipPhone: VoIP push for a call from \(caller), waiting for the INVITE")
         callUUID = id
         sipCallId = nil
         self.pushCallId = pushCallId
@@ -210,7 +220,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
         awaitingInvite = true
         provider.reportNewIncomingCall(with: id, update: update) { [weak self] error in
             if let error {
-                NSLog("SipPhone: CallKit refused the pushed call: \(error)")
+                appLog("SipPhone: CallKit refused the pushed call: \(error)")
                 self?.reset()
             }
             completion()
@@ -219,7 +229,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
         // If no INVITE arrives (caller hung up while the phone was waking), stop ringing.
         let timeout = DispatchWorkItem { [weak self] in
             guard let self, self.awaitingInvite, self.callUUID == id else { return }
-            NSLog("SipPhone: no INVITE after push, ending the call screen")
+            appLog("SipPhone: no INVITE after push, ending the call screen")
             if let c = self.pushCaller { CallHistory.shared.addMissedPush(number: c.number, name: c.name) }
             self.provider.reportCall(with: id, endedAt: Date(), reason: .unanswered)
             self.reset()
@@ -232,7 +242,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
     /// iOS still requires a CallKit report for every VoIP push, so the call is reported and ended at once.
     func reportCancelledPush(pushCallId: String?, completion: @escaping () -> Void) {
         if awaitingInvite, let id = callUUID, pushCallId == nil || pushCallId == self.pushCallId {
-            NSLog("SipPhone: caller hung up before the INVITE arrived, ending the call screen")
+            appLog("SipPhone: caller hung up before the INVITE arrived, ending the call screen")
             if let c = pushCaller { CallHistory.shared.addMissedPush(number: c.number, name: c.name) }
             // Same UUID: CallKit answers "already exists", which satisfies the rule without a second ring.
             provider.reportNewIncomingCall(with: id, update: CXCallUpdate()) { [weak self] _ in
@@ -258,7 +268,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
 
     private func accept(_ call: Call) {
         sip.core.configureAudioSession()
-        try? call.accept()
+        do { try call.accept() } catch { appLog("SipPhone: accepting the call failed: \(error)") }
     }
 
     // MARK: - App UI → CallKit (all actions go through the system so it stays in sync)
@@ -267,9 +277,9 @@ final class CallKitManager: NSObject, CXProviderDelegate {
         guard Self.isAvailable else { _ = sip.performOutgoingCall(to: handle); return }
         let id = UUID()
         let action = CXStartCallAction(call: id, handle: CXHandle(type: .generic, value: handle))
-        NSLog("SipPhone: requesting CallKit outgoing call to \(handle)")
+        appLog("SipPhone: requesting CallKit outgoing call to \(handle)")
         controller.request(CXTransaction(action: action)) { error in
-            if let error { NSLog("SipPhone: CallKit refused the outgoing call: \(error)") }
+            if let error { appLog("SipPhone: CallKit refused the outgoing call: \(error)") }
         }
     }
 
@@ -283,14 +293,14 @@ final class CallKitManager: NSObject, CXProviderDelegate {
     }
 
     func requestEnd() {
-        NSLog("SipPhone: hang-up tapped in the app")
+        appLog("SipPhone: hang-up tapped in the app")
         guard Self.isAvailable, let id = callUUID else {
             try? sip.core.terminateAllCalls(); return
         }
         controller.request(CXTransaction(action: CXEndCallAction(call: id))) { [weak self] error in
             guard let error else { return }
             // CallKit didn't know the call: hang up the SIP side directly.
-            NSLog("SipPhone: CallKit refused the hang-up (\(error)), ending the SIP call directly")
+            appLog("SipPhone: CallKit refused the hang-up (\(error)), ending the SIP call directly")
             DispatchQueue.main.async {
                 try? self?.sip.core.terminateAllCalls()
                 self?.provider.reportCall(with: id, endedAt: Date(), reason: .remoteEnded)
@@ -307,7 +317,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
     // MARK: - CXProviderDelegate
 
     func providerDidReset(_ provider: CXProvider) {
-        NSLog("SipPhone: CallKit provider reset - ending all calls")
+        appLog("SipPhone: CallKit provider reset - ending all calls")
         try? sip.core.terminateAllCalls()
         reset()
     }
@@ -322,6 +332,12 @@ final class CallKitManager: NSObject, CXProviderDelegate {
     }
 
     func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
+        guard action.callUUID == callUUID else {
+            appLog("SipPhone: answer for a call screen we no longer track, ignoring it")
+            action.fail()
+            return
+        }
+        appLog("SipPhone: CallKit answer (SIP call state: \(sip.currentCall.map { "\($0.state)" } ?? "no call yet"))")
         // With push, the user can tap "Accept" before the SIP INVITE has arrived.
         if let call = sip.currentCall, call.state == .IncomingReceived || call.state == .IncomingEarlyMedia {
             accept(call)
@@ -332,7 +348,14 @@ final class CallKitManager: NSObject, CXProviderDelegate {
     }
 
     func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
-        NSLog("SipPhone: CallKit asked to end the call (hang-up button, lock screen or headset)")
+        // Only the tracked call may hang up the SIP call. iOS also ends other call screens,
+        // for example an extra screen from a duplicate push when the real call is answered.
+        guard action.callUUID == callUUID else {
+            appLog("SipPhone: CallKit ended an untracked call screen, leaving the SIP call alone")
+            action.fulfill()
+            return
+        }
+        appLog("SipPhone: CallKit asked to end the call (hang-up button, lock screen or headset)")
         if awaitingInvite {
             // Declined on the push screen before the INVITE arrived: reject it when it comes.
             declineNextInviteUntil = Date().addingTimeInterval(Self.inviteWait)
@@ -360,13 +383,13 @@ final class CallKitManager: NSObject, CXProviderDelegate {
             do { try call.decline(reason: .Declined) } catch { try? call.terminate() }
         default:
             do { try call.terminate() } catch {
-                NSLog("SipPhone: terminating the call failed (\(error)), ending all calls")
+                appLog("SipPhone: terminating the call failed (\(error)), ending all calls")
                 try? sip.core.terminateAllCalls()
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
             guard ![.End, .Released, .Error].contains(call.state) else { return }
-            NSLog("SipPhone: call still up 3 s after hang-up, terminating it again")
+            appLog("SipPhone: call still up 3 s after hang-up, terminating it again")
             try? call.terminate()
         }
     }
