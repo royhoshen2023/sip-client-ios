@@ -23,7 +23,7 @@ talks to the user's own PBX and to Apple's push service (see PRIVACY.md).
 https://github.com/royhoshen2023/sip-client-ios
 
 ## Promotional text (170 max)
-Your office extension in your pocket. Answer PBX calls from the Lock Screen or in CarPlay, see who's free, call by voice with Siri, and never miss a call.
+Your office extension in your pocket. Answer PBX calls from the Lock Screen or in CarPlay, see who's free, and never miss a call, even when the app is closed.
 
 ## Description (4000 max)
 Simple Sip Phone turns your iPhone into a desk phone for your office PBX. Sign in with your extension and SIP password, and calls to your extension ring on your iPhone just like regular phone calls.
@@ -36,7 +36,6 @@ RINGS LIKE A REAL PHONE
 IN THE CAR AND HANDS-FREE
 • In CarPlay, SipPhone shows your recent calls and every extension with its live status. Tap one to call
 • Calls run on your car's own call screen, incoming and outgoing
-• Ask Siri: "Call 203 with SipPhone" or "Call Reception with SipPhone"
 • Tap a call in the Phone app's Recents to call back through SipPhone
 
 SEE WHO'S AVAILABLE
@@ -74,7 +73,7 @@ sip,voip,pbx,softphone,extension,office phone,desk phone,business calls,intercom
 
 ## What's New
 App Store Connect has no What's New field for the first version (0.0.2). For the next update, start from:
-First release: answer calls from the Lock Screen or in CarPlay, call by voice with Siri, see every extension's live status, a familiar keypad, and a call log with missed-call alerts.
+First release: answer calls from the Lock Screen or in CarPlay, see every extension's live status, a familiar keypad, and a call log with missed-call alerts.
 
 ## App Review Information
 
@@ -103,15 +102,14 @@ THINGS TO TRY
 - Incoming call: please contact us at [PHONE/EMAIL] during review and we will call your test extension so you can see it ring on the iOS call screen (also with the app closed or the iPhone locked).
 - Recents tab: shows the calls you made and received. If you leave our call unanswered, you also see a missed-call notification and a badge on the app icon.
 
-CARPLAY AND SIRI
-The app's name on the Home Screen, in CarPlay and for Siri is "SipPhone".
+CARPLAY
+The app's name on the Home Screen and in CarPlay is "SipPhone".
 - CarPlay: Simple Sip Phone is a CarPlay communication app (CarPlay entitlement granted for com.royhoshen2023.sipphone). After signing in on the iPhone, connect to CarPlay (a car, or Xcode's CarPlay Simulator with the iPhone on USB) and open SipPhone. It has two tabs: Recents and Extensions (with live status). Tap a row to call; the call runs on CarPlay's standard call screen through CallKit. Incoming calls also ring there.
-- Siri: say "Hey Siri, call [ECHO EXTENSION] with SipPhone". Siri also recognises extension names from the Extensions list. Allow Siri when the app asks.
 - Phone app: tapping a SipPhone call in the Phone app's Recents calls back through the app.
 
 ABOUT THE PERMISSIONS AND BACKGROUND MODES
 - Microphone: used only during calls.
-- Siri: places calls by voice ("call 203 with SipPhone"), also in CarPlay. The app gives Siri the PBX's extension names so it can recognise them.
+- Siri: the app supports Siri call requests (INStartCallIntent), as CarPlay requires of VoIP calling apps, so it asks for Siri access once.
 - Voice over IP background mode and PushKit: the PBX sends a VoIP push when someone calls, and every push is reported to CallKit as an incoming call immediately, as Apple requires.
 - Audio background mode: keeps call audio running when the screen locks during a call.
 - Camera usage text: required by Apple's checks because the bundled calling library (linphone-sdk) contains video code. The app only makes audio calls and never requests the camera.
