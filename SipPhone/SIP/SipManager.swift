@@ -69,6 +69,10 @@ final class SipManager: ObservableObject {
     private var pushToken: String?
     private var started = false
     private let sipTrace = SipTraceLogger()
+    /// Held for the app's lifetime. linphone writes log lines from several threads, and its Swift
+    /// wrapper creates and frees a LoggingService object for each line when none is alive. Two
+    /// threads doing that at once free it under each other, which froze the app at hang-up.
+    private let loggingService = LoggingService.Instance
 
     private init() {}
 
@@ -80,8 +84,8 @@ final class SipManager: ObservableObject {
 
         // Message level includes every SIP message; SipTraceLogger copies a summary of the call ones
         // into the app log, which the Console app shows (TestFlight builds included).
-        LoggingService.Instance.logLevel = .Message
-        LoggingService.Instance.addDelegate(delegate: sipTrace)
+        loggingService.logLevel = .Message
+        loggingService.addDelegate(delegate: sipTrace)
         core = try! Factory.Instance.createCore(configPath: "", factoryConfigPath: "", systemContext: nil)
 
         // CallKit owns the audio session; linphone only (de)activates it when told to.
