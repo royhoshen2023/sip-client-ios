@@ -50,6 +50,9 @@ For a phone app that talks to your own MikoPBX, **TestFlight** is usually the ri
 Extra things App Review checks for this app:
 
 - **A working test account.** In **App Review Information**, give a SIP server, extension and password reachable from the internet. Without one, the app is usually rejected because the reviewer can't make a call.
+- **CarPlay and Siri.** Reviewers try both. The review notes in `design/app-store/listing.md` explain how: the CarPlay
+  tabs, and "call … with SipPhone" for Siri. CarPlay needs the CarPlay communication entitlement on the App ID, which
+  Apple granted and `project.yml` already signs every build with (build 42 onwards).
 - **VoIP push rules.** Every VoIP push must show a call. The app and module already do this; don't reuse VoIP pushes for anything else.
 - **Licence.** The app is GPLv3 (see `LICENSE`) because linphone-sdk is. Keep this repository public so every user can get the source, and link it as the app's **Support URL** or in the description. The FSF considers Apple's App Store terms to conflict with the GPL; only linphone's copyright holder (Belledonne Communications) can object, so ask them for a written OK before a public release, or buy their commercial licence instead.
 - **Store listing:** screenshots (6.9" and 6.5" iPhone), a description, a support URL, a privacy policy URL, and the privacy "nutrition label". The app collects no data; it only talks to the user's own PBX.
