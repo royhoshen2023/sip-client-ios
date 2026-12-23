@@ -66,7 +66,7 @@ struct ExtensionsView: View {
     }
 
     private var summary: String {
-        let states = presence.watched.map { ExtensionRow.effectiveState(for: $0, live: presence.presence[$0.number]) }
+        let states = presence.watched.map { $0.shownState(live: presence.presence[$0.number]) }
         let free = states.filter { $0 == .available }.count
         let busy = states.filter { $0 == .onCall || $0 == .ringing || $0 == .onHold }.count
         return "\(presence.watched.count) extensions · \(free) free · \(busy) busy"
@@ -102,18 +102,8 @@ private struct ExtensionRow: View {
     let canCall: Bool
     let call: () -> Void
 
-    /// Live SIP presence when we have it, otherwise the status from the PBX's list.
-    static func effectiveState(for ext: WatchedExtension, live: ExtensionPresence?) -> ExtensionPresence? {
-        if let live, live != .waiting { return live }
-        switch ext.pbxStatus {
-        case "Available": return .available
-        case "Unavailable": return .offline
-        default: return live
-        }
-    }
-
-    private var isDisabled: Bool { ext.pbxStatus == "Disabled" }
-    private var shown: ExtensionPresence? { Self.effectiveState(for: ext, live: state) }
+    private var isDisabled: Bool { ext.isDisabled }
+    private var shown: ExtensionPresence? { ext.shownState(live: state) }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -140,19 +130,7 @@ private struct ExtensionRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var label: String {
-        if isDisabled { return "Disabled" }
-        switch shown {
-        case nil, .waiting?: return "Checking…"
-        case .available?: return "Free"
-        case .ringing?: return "Ringing"
-        case .onCall?: return "On a call"
-        case .onHold?: return "On hold"
-        case .offline?: return "Offline"
-        case .notFound?: return "Not reachable"
-        case .failed(let why)?: return why
-        }
-    }
+    private var label: String { ext.statusText(live: state) }
 
     private var color: Color {
         if isDisabled { return .gray.opacity(0.4) }

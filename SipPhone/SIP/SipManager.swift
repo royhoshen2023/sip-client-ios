@@ -236,6 +236,7 @@ final class SipManager: ObservableObject {
         else if settings.isComplete { uri = "sip:\(t)@\(settings.domain)" }
         else { return }
         callKit.requestStartCall(handle: uri)
+        CallIntentHandler.donate(number: t, name: PresenceManager.shared.name(for: t))
     }
 
     /// Called from CallKit's CXStartCallAction.

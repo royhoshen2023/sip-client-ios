@@ -69,6 +69,20 @@ offline or disabled**. Tap the phone button to call one, pull down to reload, or
   ports. Self-signed certificates are accepted for that host only.
 - The MikoPBX firewall must allow the **WEB** service from the phone's network.
 
+## CarPlay and Siri
+
+- **CarPlay**: SipPhone shows up on the car's screen with a **Recents** tab and an **Extensions** tab (with live
+  status). Tap a row to call. The call then runs on the car's own call screen through CallKit, like incoming calls.
+  Settings stay on the iPhone. Code: `CarPlay/CarPlaySceneDelegate.swift`.
+- **Siri**: "Hey Siri, call 203 with SipPhone" or "call Reception with SipPhone". Spoken names are matched against
+  the extension list. Tapping a SipPhone call in the Phone app's Recents also calls back through SipPhone. Code:
+  `SIP/CallIntentHandler.swift`.
+- **The CarPlay entitlement**: Apple must grant `com.apple.developer.carplay-communication` before CarPlay shows
+  the app on a real car. Request it at [developer.apple.com/carplay](https://developer.apple.com/carplay/). Until then
+  only Simulator builds carry it (`SipPhone-Simulator.entitlements`). To try it: run the app in an iOS Simulator
+  and choose **I/O → External Displays → CarPlay**. Once Apple approves, add the key to `entitlements.properties`
+  in `project.yml`, and remove the Simulator-only file and its `CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]` setting.
+
 ## Deploying
 
 See [DEPLOY.md](DEPLOY.md) for TestFlight and App Store. The app icon's source is `design/AppIcon.svg`.
@@ -84,6 +98,8 @@ See [DEPLOY.md](DEPLOY.md) for TestFlight and App Store. The app icon's source i
 - `SIP/ExtensionDirectory.swift`: downloads the extension list from MikoPBX
 - `SIP/PresenceManager.swift`, `Views/ExtensionsView.swift`: the Extensions tab (list plus SIP presence subscriptions)
 - `SIP/PushKitManager.swift`: receives VoIP pushes and hands them to CallKit
+- `SIP/CallIntentHandler.swift`: Siri calling and redial from the Phone app's Recents
+- `CarPlay/CarPlaySceneDelegate.swift`: the CarPlay screens (Recents and Extensions)
 - `mikopbx-module/`: the MikoPBX push module and `build.sh` to package it
 
 ## Notes

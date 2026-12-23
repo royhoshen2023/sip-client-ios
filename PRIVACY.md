@@ -41,6 +41,11 @@ Ask your PBX administrator about those.
 - **iOS calling features.** Calls appear in the Phone app's Recents and on the iOS call screen,
   as with any CallKit app. iOS may sync Recents across your devices through iCloud if you
   have that turned on.
+- **Siri and CarPlay.** When you ask Siri to call with SipPhone, Apple processes your request
+  under [Apple's privacy policy](https://www.apple.com/legal/privacy/). The app gives Siri the
+  names from your PBX's extension list, so it can recognise them, and tells iOS which extensions
+  you call, so Siri can suggest them. This stays within iOS on your device. CarPlay shows the same Recents and
+  extension list as the app.
 - **Crash reports and TestFlight feedback**, only if you choose to share them with developers
   in your iPhone's settings or in TestFlight.
 
@@ -54,6 +59,7 @@ The app contains no third-party analytics, advertising or tracking code. The cal
 | Microphone | To talk on calls. Used only while a call is in progress. |
 | Notifications | To tell you about missed calls. |
 | Local network | To reach a PBX or IP phone on your network. |
+| Siri | To place calls when you ask Siri ("call 203 with SipPhone"), also in CarPlay. |
 
 The app's settings also contain a camera explanation, because the calling engine includes
 video-call code that Apple's checks require it to declare. The app makes audio calls only and

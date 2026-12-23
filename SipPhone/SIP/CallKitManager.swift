@@ -107,6 +107,13 @@ final class CallKitManager: NSObject, CXProviderDelegate {
         return calls.count == 1 ? calls.first : sip.currentCall
     }
 
+    /// The value CallKit keeps for a call and hands back when it's redialled from the Phone app's
+    /// Recents or by Siri: the extension number, not the caller's display name.
+    private static func handleValue(for call: Call, fallback: String) -> String {
+        if let number = call.remoteAddress?.username, !number.isEmpty { return number }
+        return fallback
+    }
+
     private func reportIncoming(call: Call, remote: String) {
         let callId = call.callLog?.callId ?? ""
         if callUUID != nil, sipCallId == callId { return } // already reported
@@ -133,7 +140,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
             pushTimeout?.cancel()
             sipCallId = callId
             let update = CXCallUpdate()
-            update.remoteHandle = CXHandle(type: .generic, value: remote)
+            update.remoteHandle = CXHandle(type: .generic, value: Self.handleValue(for: call, fallback: remote))
             update.localizedCallerName = remote
             provider.reportCall(with: id, updated: update)
             return
@@ -144,7 +151,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
         sipCallId = callId
 
         let update = CXCallUpdate()
-        update.remoteHandle = CXHandle(type: .generic, value: remote)
+        update.remoteHandle = CXHandle(type: .generic, value: Self.handleValue(for: call, fallback: remote))
         update.localizedCallerName = remote
         update.hasVideo = false
         update.supportsDTMF = true
@@ -350,6 +357,18 @@ final class CallKitManager: NSObject, CXProviderDelegate {
         sip.core.configureAudioSession()
         provider.reportOutgoingCall(with: action.callUUID, startedConnectingAt: nil)
         action.fulfill()
+        // For calls through the PBX, show the extension's name rather than the SIP address on the call
+        // screen and in the Phone app's Recents, and keep the plain number there so a redial from
+        // Recents or Siri dials it again. (Direct calls to an IP phone keep their full address.)
+        let pbxHost = sip.settings.domain.split(separator: ":").first.map(String.init) ?? ""
+        if let number = call.remoteAddress?.username, !number.isEmpty,
+           call.remoteAddress?.domain == pbxHost {
+            let update = CXCallUpdate()
+            update.remoteHandle = CXHandle(type: .generic, value: number)
+            let name = PresenceManager.shared.name(for: number)
+            update.localizedCallerName = name.isEmpty ? number : name
+            provider.reportCall(with: action.callUUID, updated: update)
+        }
     }
 
     func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {

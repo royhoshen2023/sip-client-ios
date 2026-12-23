@@ -1,5 +1,6 @@
 import Foundation
 import linphonesw
+import Intents
 
 /// An extension on the PBX, shown on the Extensions tab.
 struct WatchedExtension: Codable, Identifiable, Hashable {
@@ -7,6 +8,35 @@ struct WatchedExtension: Codable, Identifiable, Hashable {
     var name: String
     var pbxStatus: String?   // status in the PBX's list: Available / Unavailable / Disabled / Unknown
     var id: String { number }
+}
+
+extension WatchedExtension {
+    var isDisabled: Bool { pbxStatus == "Disabled" }
+
+    /// Live SIP presence when we have it, otherwise the status from the PBX's list.
+    func shownState(live: ExtensionPresence?) -> ExtensionPresence? {
+        if let live, live != .waiting { return live }
+        switch pbxStatus {
+        case "Available": return .available
+        case "Unavailable": return .offline
+        default: return live
+        }
+    }
+
+    /// The status line shown for the extension on the phone and in CarPlay.
+    func statusText(live: ExtensionPresence?) -> String {
+        if isDisabled { return "Disabled" }
+        switch shownState(live: live) {
+        case nil, .waiting?: return "Checking…"
+        case .available?: return "Free"
+        case .ringing?: return "Ringing"
+        case .onCall?: return "On a call"
+        case .onHold?: return "On hold"
+        case .offline?: return "Offline"
+        case .notFound?: return "Not reachable"
+        case .failed(let why)?: return why
+        }
+    }
 }
 
 /// Live state of an extension, from the PBX's SIP presence (the same "BLF" status desk phones show).
@@ -59,6 +89,11 @@ final class PresenceManager: ObservableObject {
         delegates.forEach { core.addDelegate(delegate: $0) }
     }
 
+    /// The PBX's name for an extension number, or "" if it isn't in the list.
+    func name(for number: String) -> String {
+        watched.first { $0.number == number }?.name ?? ""
+    }
+
     // MARK: - Extension list from the PBX
 
     /// Loads all extensions from MikoPBX (needs the SipPhone push module) and watches each one.
@@ -107,6 +142,7 @@ final class PresenceManager: ObservableObject {
         watched.map(\.number).filter { !numbers.contains($0) }.forEach(unsubscribe)
         setWatched(Array(list))
         subscribeAll()
+        CallIntentHandler.updateVocabulary(names: list.map(\.name))
     }
 
     private func setWatched(_ list: [WatchedExtension]) {

@@ -1,4 +1,5 @@
 import SwiftUI
+import Intents
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
@@ -8,6 +9,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         SipManager.shared.start()
         MissedCallNotifier.shared.start()
         return true
+    }
+
+    /// Siri calls ("call 203 with SipPhone") are resolved inside the app, no Intents extension needed.
+    func application(_ application: UIApplication, handlerFor intent: INIntent) -> Any? {
+        intent is INStartCallIntent ? CallIntentHandler.shared : nil
+    }
+
+    func application(_ application: UIApplication, continue userActivity: NSUserActivity,
+                     restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
+        CallIntentHandler.dial(from: userActivity)
     }
 }
 
@@ -20,6 +31,11 @@ struct SipPhoneApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(sip)
+                // Siri, a tap on a SipPhone call in the Phone app's Recents, or CarPlay asked for a call.
+                .onContinueUserActivity(NSStringFromClass(INStartCallIntent.self)) { activity in
+                    _ = CallIntentHandler.dial(from: activity)
+                }
+                .task { CallIntentHandler.requestSiriAccessIfNeeded() }
         }
     }
 }

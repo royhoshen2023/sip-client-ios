@@ -25,7 +25,7 @@ struct RecentsView: View {
                     List {
                         ForEach(shown) { record in
                             Button { sip.dial(record.number) } label: {
-                                RecentRow(record: record, name: name(for: record))
+                                RecentRow(record: record, name: record.knownName)
                             }
                             .buttonStyle(.plain)
                             .disabled(!sip.isRegistered)
@@ -58,12 +58,6 @@ struct RecentsView: View {
             .onAppear { history.markMissedSeen() }
         }
     }
-
-    /// The name the PBX's extension list has for this number, if the call itself carried none.
-    private func name(for record: CallRecord) -> String {
-        if !record.name.isEmpty, record.name != record.number { return record.name }
-        return presence.watched.first { $0.number == record.number }?.name ?? ""
-    }
 }
 
 private struct RecentRow: View {
@@ -90,41 +84,7 @@ private struct RecentRow: View {
         .accessibilityHint("Calls back")
     }
 
-    private var icon: String {
-        switch (record.direction, record.outcome) {
-        case (.incoming, .missed): return "phone.arrow.down.left.fill"
-        case (.incoming, _): return "phone.arrow.down.left"
-        case (.outgoing, _): return "phone.arrow.up.right"
-        }
-    }
-
-    private var detail: String {
-        var parts: [String] = []
-        if !name.isEmpty { parts.append(record.number) }
-        switch record.outcome {
-        case .answered: parts.append(Self.duration(record.duration))
-        case .missed: parts.append("Missed")
-        case .declined: parts.append("Declined")
-        case .cancelled: parts.append(record.direction == .outgoing ? "No answer" : "Cancelled")
-        case .failed: parts.append("Failed")
-        case .answeredElsewhere: parts.append("Answered elsewhere")
-        }
-        return parts.joined(separator: " · ")
-    }
-
-    private var when: String {
-        let cal = Calendar.current
-        if cal.isDateInToday(record.date) { return record.date.formatted(date: .omitted, time: .shortened) }
-        if cal.isDateInYesterday(record.date) { return "Yesterday" }
-        if let days = cal.dateComponents([.day], from: record.date, to: Date()).day, days < 7 {
-            return record.date.formatted(.dateTime.weekday(.wide))
-        }
-        return record.date.formatted(date: .numeric, time: .omitted)
-    }
-
-    private static func duration(_ seconds: Int) -> String {
-        seconds >= 3600
-            ? String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
-            : String(format: "%d:%02d", seconds / 60, seconds % 60)
-    }
+    private var icon: String { record.iconName }
+    private var detail: String { record.detailText(name: name) }
+    private var when: String { record.whenText }
 }
