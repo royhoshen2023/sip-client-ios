@@ -77,16 +77,15 @@ offline or disabled**. Tap the phone button to call one, pull down to reload, or
 - **Siri**: "Hey Siri, call 203 with SipPhone" or "call Reception with SipPhone". Spoken names are matched against
   the extension list. Tapping a SipPhone call in the Phone app's Recents also calls back through SipPhone. Code:
   `SIP/CallIntentHandler.swift`.
-- **The CarPlay entitlement**: Apple must grant `com.apple.developer.carplay-communication` before CarPlay shows
-  the app on a real iPhone. Request it at [developer.apple.com/carplay](https://developer.apple.com/carplay/)
-  (Communication category). Until then only Simulator builds carry it (`SipPhone-Simulator.entitlements`). Once Apple
-  approves, add the key to `entitlements.properties` in `project.yml`, and remove the Simulator-only file and its
-  `CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]` setting.
+- **The CarPlay entitlement**: `com.apple.developer.carplay-communication`, granted by Apple for this app's App ID
+  (CarPlay communication app). It's set in `entitlements.properties` in `project.yml`. If you build under your own
+  App ID, request it at [developer.apple.com/carplay](https://developer.apple.com/carplay/) (Communication category),
+  or remove the key to build without CarPlay.
 - **Testing CarPlay**:
-  - **Xcode 27**: there's no Simulator app and no CarPlay in iPhone simulators. Connect the iPhone by USB, select it
-    in **Device Hub**, then choose **Device → CarPlay Simulator**. The build on the phone needs the granted entitlement.
+  - **Xcode 27**: connect the iPhone by USB, select it in **Device Hub**, then choose **Device → CarPlay Simulator**.
+    iPhone simulators have no CarPlay in Xcode 27.
   - **Xcode 26 and earlier**: run the app in an iPhone simulator, then in the Simulator app's menu bar choose
-    **I/O → External Displays → CarPlay**. This works before Apple approves, thanks to the Simulator-only entitlements.
+    **I/O → External Displays → CarPlay**.
 
 ## Deploying
 
