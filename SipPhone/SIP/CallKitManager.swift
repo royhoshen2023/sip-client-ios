@@ -59,8 +59,13 @@ final class CallKitManager: NSObject, CXProviderDelegate {
             switch state {
             case .PushIncomingReceived, .IncomingReceived:
                 reportIncoming(call: call, remote: remote)
-                if state == .IncomingReceived, let answer = pendingAnswer {
-                    accept(call); answer.fulfill(); pendingAnswer = nil
+                // The user tapped Accept on the push screen before this INVITE arrived: answer it now,
+                // but only if it is the call matched to that screen.
+                if state == .IncomingReceived, let answer = pendingAnswer,
+                   let tracked = sipCallId, !tracked.isEmpty, call.callLog?.callId == tracked {
+                    pendingAnswer = nil
+                    appLog("SipPhone: INVITE arrived after Accept, answering it now")
+                    if accept(call) { answer.fulfill() } else { answer.fail() }
                 }
             case .OutgoingProgress:
                 if callUUID != nil, (sipCallId ?? "").isEmpty { sipCallId = call.callLog?.callId }
@@ -212,7 +217,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
             return
         }
 
-        appLog("SipPhone: VoIP push for a call from \(caller), waiting for the INVITE")
+        appLog("SipPhone: VoIP push for a call from \(caller), waiting for the INVITE (SIP calls: \(sipCallsSummary))")
         callUUID = id
         sipCallId = nil
         self.pushCallId = pushCallId
@@ -266,9 +271,25 @@ final class CallKitManager: NSObject, CXProviderDelegate {
         }
     }
 
-    private func accept(_ call: Call) {
+    /// Answers the SIP call (linphone sends 200 OK). Returns false if linphone refused.
+    @discardableResult
+    private func accept(_ call: Call) -> Bool {
         sip.core.configureAudioSession()
-        do { try call.accept() } catch { appLog("SipPhone: accepting the call failed: \(error)") }
+        do {
+            try call.accept()
+            appLog("SipPhone: answered SIP call \(call.callLog?.callId ?? "-") (200 OK queued)")
+            return true
+        } catch {
+            appLog("SipPhone: accepting the call failed: \(error)")
+            return false
+        }
+    }
+
+    /// One line describing every SIP call linphone holds, for the log.
+    private var sipCallsSummary: String {
+        let calls = sip.core.calls
+        guard !calls.isEmpty else { return "none" }
+        return calls.map { "\($0.state) \($0.callLog?.callId ?? "-")" }.joined(separator: "; ")
     }
 
     // MARK: - App UI → CallKit (all actions go through the system so it stays in sync)
@@ -337,14 +358,23 @@ final class CallKitManager: NSObject, CXProviderDelegate {
             action.fail()
             return
         }
-        appLog("SipPhone: CallKit answer (SIP call state: \(sip.currentCall.map { "\($0.state)" } ?? "no call yet"))")
-        // With push, the user can tap "Accept" before the SIP INVITE has arrived.
-        if let call = sip.currentCall, call.state == .IncomingReceived || call.state == .IncomingEarlyMedia {
-            accept(call)
-            action.fulfill()
-        } else {
+        appLog("SipPhone: CallKit answer (tracking \(sipCallId ?? "no INVITE yet"); SIP calls: \(sipCallsSummary))")
+        // With push, the user can tap "Accept" before the SIP INVITE has arrived: answer when it comes.
+        if awaitingInvite {
+            appLog("SipPhone: Accept before the INVITE, answering when it arrives")
             pendingAnswer = action
+            return
         }
+        // Answer the SIP call matched to this call screen, not just the first call linphone lists:
+        // answering the wrong one left the real call ringing on the PBX until hang-up declined it.
+        guard let call = trackedCall, call.state == .IncomingReceived || call.state == .IncomingEarlyMedia else {
+            appLog("SipPhone: no ringing SIP call to answer, ending the call screen")
+            action.fail()
+            if let id = callUUID { provider.reportCall(with: id, endedAt: Date(), reason: .failed) }
+            reset()
+            return
+        }
+        if accept(call) { action.fulfill() } else { action.fail() }
     }
 
     func provider(_ provider: CXProvider, perform action: CXEndCallAction) {

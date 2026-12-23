@@ -10,6 +10,39 @@ func appLog(_ message: String) {
     appLogger.notice("\(message, privacy: .public)")
 }
 
+/// Writes a one-line summary of each call-related SIP message linphone sends or receives to the app log,
+/// e.g. "SipPhone: SIP sent to [udp://1.2.3.4:5060] 1342 bytes: SIP/2.0 200 OK (INVITE)".
+/// Shows whether an answer (200 OK) left the phone and whether the PBX's ACK came back.
+final class SipTraceLogger: LoggingServiceDelegate {
+    private static let traced: Set<String> = ["INVITE", "ACK", "BYE", "CANCEL", "REGISTER", "UPDATE", "PRACK"]
+
+    func onLogMessageWritten(logService: LoggingService, domain: String, level: LogLevel, message: String) {
+        // belle-sip: "channel [..]: message sent to [udp://host:port], size: [N] bytes\n<SIP message>"
+        //            "channel [..]: received [N] new bytes from [udp://host:port]:\n<SIP message>"
+        let direction: String
+        if message.contains("]: message sent to [") { direction = "sent to" }
+        else if message.contains("]: received [") && message.contains(" new bytes from [") { direction = "received from" }
+        else { return }
+
+        // SIP lines end in CRLF, which Swift treats as one Character, so split on scalars.
+        let lines = message.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        guard lines.count > 1 else { return }
+        let startLine = lines[1]
+        let cseq = lines.first { $0.lowercased().hasPrefix("cseq:") }?
+            .split(separator: " ").last.map(String.init) ?? ""
+        guard Self.traced.contains(cseq.uppercased()) else { return }   // skip presence, OPTIONS, keep-alives
+
+        let peer = lines[0].components(separatedBy: "[").first { $0.contains("://") }?
+            .components(separatedBy: "]").first ?? "?"
+        let size = message.range(of: #"\[(\d+)\]( new)? bytes"#, options: .regularExpression)
+            .map { String(message[$0]).filter(\.isNumber) } ?? "?"
+        let summary = startLine.hasPrefix("SIP/2.0") ? "\(startLine) (\(cseq))" : startLine
+        appLog("SipPhone: SIP \(direction) [\(peer)] \(size) bytes: \(summary)")
+    }
+}
+
 enum CallPhase: Equatable {
     case idle, incoming, outgoing, active, ended
 }
@@ -35,6 +68,7 @@ final class SipManager: ObservableObject {
     private var pushKit: PushKitManager?
     private var pushToken: String?
     private var started = false
+    private let sipTrace = SipTraceLogger()
 
     private init() {}
 
@@ -44,11 +78,10 @@ final class SipManager: ObservableObject {
         guard !started else { return }
         started = true
 
-        #if DEBUG
-        LoggingService.Instance.logLevel = .Message   // includes full SIP messages in Xcode's console
-        #else
-        LoggingService.Instance.logLevel = .Warning
-        #endif
+        // Message level includes every SIP message; SipTraceLogger copies a summary of the call ones
+        // into the app log, which the Console app shows (TestFlight builds included).
+        LoggingService.Instance.logLevel = .Message
+        LoggingService.Instance.addDelegate(delegate: sipTrace)
         core = try! Factory.Instance.createCore(configPath: "", factoryConfigPath: "", systemContext: nil)
 
         // CallKit owns the audio session; linphone only (de)activates it when told to.
@@ -298,7 +331,7 @@ final class SipManager: ObservableObject {
         let remote = call.remoteAddress?.displayName ?? call.remoteAddress?.username
             ?? call.remoteAddress?.asStringUriOnly() ?? "Unknown"
 
-        appLog("SipPhone: call state -> \(state) (\(message)) dir=\(call.dir) reason=\(call.reason)")
+        appLog("SipPhone: call state -> \(state) (\(message)) dir=\(call.dir) reason=\(call.reason) id=\(call.callLog?.callId ?? "-")")
         callKit.callStateChanged(call: call, state: state, remote: remote)
         if state == .Released { CallHistory.shared.add(from: call) }
 
