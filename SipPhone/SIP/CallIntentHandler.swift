@@ -162,7 +162,7 @@ final class CallIntentHandler: NSObject, INStartCallIntentHandling {
         let separators: Set<Character> = [" ", "-", ".", "(", ")", "\u{00A0}"]
         let number = raw.filter { !separators.contains($0) }
         let allowed = Set("0123456789+*#")
-        guard !number.isEmpty, number.contains(where: \.isNumber), number.allSatisfy { allowed.contains($0) } else { return nil }
+        guard !number.isEmpty, number.contains(where: \.isNumber), number.allSatisfy({ allowed.contains($0) }) else { return nil }
         return number
     }
 
