@@ -152,7 +152,8 @@ final class PresenceManager: ObservableObject {
         }
     }
 
-    private static func loadWatched() -> [WatchedExtension] {
+    /// The extension list as last saved. Safe from any thread (also used by the Siri handler).
+    static func loadWatched() -> [WatchedExtension] {
         UserDefaults.standard.data(forKey: "presence.watched")
             .flatMap { try? JSONDecoder().decode([WatchedExtension].self, from: $0) } ?? []
     }

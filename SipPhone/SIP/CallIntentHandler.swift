@@ -5,6 +5,10 @@ import Intents
 /// Phone app's Recents, and the same in CarPlay. All of them arrive as an INStartCallIntent: Siri asks
 /// this handler to resolve the spoken contact to an extension, then the app is handed a user activity
 /// carrying the intent and places the call through the normal CallKit path (SipManager.dial).
+///
+/// Siri calls the handler on its own queue, often while iOS is still launching the app for it, and gives
+/// up if the answer is slow. So the handler answers at once from saved data only (the account and the
+/// extension list in UserDefaults), never waiting for the main thread or the SIP engine.
 final class CallIntentHandler: NSObject, INStartCallIntentHandling {
     static let shared = CallIntentHandler()
 
@@ -13,11 +17,18 @@ final class CallIntentHandler: NSObject, INStartCallIntentHandling {
     func resolveContacts(for intent: INStartCallIntent,
                          with completion: @escaping ([INStartCallContactResolutionResult]) -> Void) {
         let people = intent.contacts ?? []
-        // The extension list is main-thread state.
-        DispatchQueue.main.async {
-            guard !people.isEmpty else { completion([.needsValue()]); return }
-            completion(people.map(Self.resolve))
+        if people.isEmpty {
+            // "Call back" / "redial" name a call record instead of a contact.
+            appLog("SipPhone: Siri call without a contact (call record: \(intent.callRecordToCallBack != nil))")
+            completion([intent.callRecordToCallBack == nil ? .needsValue() : .notRequired()])
+            return
         }
+        guard people.count == 1 else {
+            appLog("SipPhone: Siri asked for a call with \(people.count) people, unsupported")
+            completion(people.map { _ in .unsupported(forReason: .multipleContactsUnsupported) })
+            return
+        }
+        completion([Self.resolve(people[0])])
     }
 
     func resolveCallCapability(for intent: INStartCallIntent,
@@ -29,19 +40,24 @@ final class CallIntentHandler: NSObject, INStartCallIntentHandling {
         }
     }
 
-    // MARK: - Confirm and handle
-
-    func confirm(intent: INStartCallIntent, completion: @escaping (INStartCallIntentResponse) -> Void) {
-        DispatchQueue.main.async {
-            let ready = SipManager.shared.settings.isComplete
-            completion(INStartCallIntentResponse(code: ready ? .ready : .failureAppConfigurationRequired, userActivity: nil))
-        }
-    }
+    // MARK: - Handle
 
     /// The call itself is placed by the app, which receives the intent as a user activity
     /// (see `dial(from:)`), so it goes through CallKit like any other call.
     func handle(intent: INStartCallIntent, completion: @escaping (INStartCallIntentResponse) -> Void) {
-        completion(INStartCallIntentResponse(code: .continueInApp, userActivity: nil))
+        guard AccountSettings.savedAccountIsComplete else {
+            appLog("SipPhone: Siri call refused: no SIP account set up")
+            completion(INStartCallIntentResponse(code: .failureAppConfigurationRequired, userActivity: nil))
+            return
+        }
+        guard let target = Self.target(of: intent) else {
+            appLog("SipPhone: Siri call refused: no number to call")
+            completion(INStartCallIntentResponse(code: .failureContactNotSupportedByApp, userActivity: nil))
+            return
+        }
+        appLog("SipPhone: Siri call to \(target) accepted, handing it to the app")
+        let activity = NSUserActivity(activityType: NSStringFromClass(INStartCallIntent.self))
+        completion(INStartCallIntentResponse(code: .continueInApp, userActivity: activity))
     }
 
     // MARK: - Placing the call
@@ -50,18 +66,13 @@ final class CallIntentHandler: NSObject, INStartCallIntentHandling {
     /// or CarPlay). Returns false if the activity carries no number. Called on the main thread.
     @discardableResult
     static func dial(from activity: NSUserActivity) -> Bool {
-        guard let intent = activity.interaction?.intent as? INStartCallIntent,
-              let person = intent.contacts?.first else {
-            appLog("SipPhone: call request from Siri or Recents without a contact, ignoring it")
+        guard let intent = activity.interaction?.intent as? INStartCallIntent else {
+            appLog("SipPhone: call request from Siri or Recents without an intent, ignoring it")
             return false
         }
-        var target = (person.personHandle?.value ?? "").filter { !$0.isWhitespace }   // "050 123 4567"
-        if target.isEmpty {
-            let matches = match(person)
-            if matches.count == 1 { target = matches[0].number }
-        }
-        guard !target.isEmpty else {
-            appLog("SipPhone: Siri or Recents asked to call \"\(person.displayName)\", which isn't an extension")
+        guard let target = target(of: intent) else {
+            let who = (intent.contacts?.first ?? intent.callRecordToCallBack?.participants?.first)?.displayName ?? "nobody"
+            appLog("SipPhone: Siri or Recents asked to call \"\(who)\", which isn't a number or an extension")
             return false
         }
         // iOS can hand the same request to more than one place (the app, the phone's window and
@@ -103,14 +114,25 @@ final class CallIntentHandler: NSObject, INStartCallIntentHandling {
 
     // MARK: - Matching a spoken contact to an extension
 
-    private static func resolve(_ person: INPerson) -> INStartCallContactResolutionResult {
-        let handle = person.personHandle?.value?.trimmingCharacters(in: .whitespaces) ?? ""
-        // A number or SIP address (also what the Phone app's Recents passes back): call it as is.
-        if !handle.isEmpty, isDialable(handle) {
-            let number = handle.filter { !$0.isWhitespace }
-            return .success(with: Self.person(number: number, name: PresenceManager.shared.name(for: number)))
-        }
+    /// The number (or SIP address) an intent asks to call: its contact, or the call it wants to call back.
+    private static func target(of intent: INStartCallIntent) -> String? {
+        guard let person = intent.contacts?.first ?? intent.callRecordToCallBack?.participants?.first else { return nil }
+        if let number = dialable(person.personHandle?.value) ?? dialable(person.displayName) { return number }
         let matches = match(person)
+        return matches.count == 1 ? matches[0].number : nil
+    }
+
+    private static func resolve(_ person: INPerson) -> INStartCallContactResolutionResult {
+        let directory = PresenceManager.loadWatched()
+        // A number or SIP address (a spoken number, a contact's phone number, or what the Phone app's
+        // Recents passes back): call it as is.
+        if let number = dialable(person.personHandle?.value) ?? dialable(person.displayName) {
+            let name = directory.first { $0.number == number }?.name ?? ""
+            appLog("SipPhone: Siri contact \"\(person.displayName)\" is \(number)")
+            return .success(with: Self.person(number: number, name: name))
+        }
+        let matches = match(person, in: directory)
+        appLog("SipPhone: Siri contact \"\(person.displayName)\" matches \(matches.map(\.number))")
         switch matches.count {
         case 1: return .success(with: Self.person(number: matches[0].number, name: matches[0].name))
         case 2...10: return .disambiguation(with: matches.map { Self.person(number: $0.number, name: $0.name) })
@@ -118,36 +140,38 @@ final class CallIntentHandler: NSObject, INStartCallIntentHandling {
         }
     }
 
-    /// Extensions whose number or name fits what was said: exact matches first, then partial ones.
-    private static func match(_ person: INPerson) -> [WatchedExtension] {
-        let list = PresenceManager.shared.watched.filter { !$0.isDisabled }
+    /// Extensions whose name fits what was said: exact matches first, then partial ones.
+    private static func match(_ person: INPerson,
+                              in directory: [WatchedExtension] = PresenceManager.loadWatched()) -> [WatchedExtension] {
+        let list = directory.filter { !$0.isDisabled }
         var spoken = person.displayName.trimmingCharacters(in: .whitespaces)
         if spoken.isEmpty, let components = person.nameComponents {
             spoken = PersonNameComponentsFormatter().string(from: components)
         }
-        if spoken.isEmpty { spoken = person.personHandle?.value ?? "" }
         guard !spoken.isEmpty else { return [] }
-
-        let digits = spoken.filter(\.isNumber)
-        if !digits.isEmpty, digits.count == spoken.filter({ !$0.isWhitespace }).count {
-            return list.filter { $0.number == digits }.isEmpty
-                ? [WatchedExtension(number: digits, name: "", pbxStatus: nil)]
-                : list.filter { $0.number == digits }
-        }
         let exact = list.filter { $0.name.compare(spoken, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
         if !exact.isEmpty { return exact }
         return list.filter { $0.name.range(of: spoken, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
     }
 
-    private static func isDialable(_ value: String) -> Bool {
-        if value.hasPrefix("sip:") || value.hasPrefix("sips:") || value.contains("@") { return true }
-        let allowed = CharacterSet(charactersIn: "0123456789+*# ")
-        return value.unicodeScalars.allSatisfy { allowed.contains($0) }
+    /// A value that can be dialled as is: a SIP address, or a number once spaces, dashes, dots and
+    /// brackets are removed ("050-123 4567" → "0501234567"). Nil for names and anything else.
+    private static func dialable(_ value: String?) -> String? {
+        guard let raw = value?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
+        if raw.hasPrefix("sip:") || raw.hasPrefix("sips:") { return raw }
+        let separators: Set<Character> = [" ", "-", ".", "(", ")", "\u{00A0}"]
+        let number = raw.filter { !separators.contains($0) }
+        let allowed = Set("0123456789+*#")
+        guard !number.isEmpty, number.contains(where: \.isNumber), number.allSatisfy { allowed.contains($0) } else { return nil }
+        return number
     }
 
+    /// How a call target goes back to Siri: numbers as phone numbers (what Siri expects from a calling
+    /// app), SIP addresses as they are.
     private static func person(number: String, name: String) -> INPerson {
-        INPerson(personHandle: INPersonHandle(value: number, type: .unknown), nameComponents: nil,
-                 displayName: name.isEmpty ? number : name, image: nil, contactIdentifier: nil,
-                 customIdentifier: number)
+        let type: INPersonHandleType = number.hasPrefix("sip") ? .unknown : .phoneNumber
+        return INPerson(personHandle: INPersonHandle(value: number, type: type), nameComponents: nil,
+                        displayName: name.isEmpty ? number : name, image: nil, contactIdentifier: nil,
+                        customIdentifier: number)
     }
 }

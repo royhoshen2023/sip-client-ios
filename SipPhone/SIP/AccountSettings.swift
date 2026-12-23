@@ -32,6 +32,13 @@ struct AccountSettings: Codable, Equatable {
     private static let defaultsKey = "sip.account"
     private static let keychainAccount = "sip.password"
 
+    /// Whether an account is saved, read straight from UserDefaults: safe from any thread and without the
+    /// Keychain (used by the Siri handler, which must answer at once).
+    static var savedAccountIsComplete: Bool {
+        UserDefaults.standard.data(forKey: defaultsKey)
+            .flatMap { try? JSONDecoder().decode(AccountSettings.self, from: $0) }?.isComplete ?? false
+    }
+
     static func load() -> AccountSettings {
         var s = UserDefaults.standard.data(forKey: defaultsKey)
             .flatMap { try? JSONDecoder().decode(AccountSettings.self, from: $0) } ?? AccountSettings()
