@@ -31,7 +31,9 @@ For a phone app that talks to your own MikoPBX, **TestFlight** is usually the ri
 2. **Product → Archive**. When it finishes, the Organizer window opens.
 3. Select the archive → **Distribute App** → **App Store Connect** → **Upload**. Keep the defaults (automatic signing).
 4. Wait 5–30 minutes for "Processing" to finish in App Store Connect → your app → **TestFlight**.
-5. **Export compliance question:** the app uses standard encryption only (HTTPS/TLS, SRTP). Answer that it uses encryption and qualifies for the exemption. To stop being asked, add `ITSAppUsesNonExemptEncryption: false` to the `info` properties in `project.yml`, once you have confirmed this applies to you.
+5. **Export compliance (encryption):** besides iOS's own HTTPS, the app contains linphone's own implementations of published, standard encryption (TLS for SIP, SRTP/ZRTP for media). In App Store Connect that's **"Standard encryption algorithms instead of, or in addition to, using or accessing the encryption within Apple's operating system"**, and **"available in France?" → No**. With France excluded, Apple asks for no documentation, so `project.yml` sets `ITSAppUsesNonExemptEncryption: false` and builds from 45 on skip the question. Builds uploaded before that need the answers once, by hand.
+   - **France:** the only document Apple would ask for is the French encryption declaration, filed with ANSSI (France's cybersecurity agency), and it's needed only to sell in France. Keep France unticked in Availability unless that's done. Then upload ANSSI's acknowledgment as App Encryption Documentation, and put the code Apple returns in `ITSEncryptionExportComplianceCode`.
+   - **US:** Apple notes that apps in this situation may have to file a year-end self-classification report with the US Bureau of Industry and Security (BIS). Check BIS's "Annual Self Classification Report" page.
 
 ### TestFlight, internal testers (no review)
 
@@ -56,6 +58,7 @@ Extra things App Review checks for this app:
   that support, but the listing doesn't advertise Siri: it doesn't work in every Siri language and region.
 - **VoIP push rules.** Every VoIP push must show a call. The app and module already do this; don't reuse VoIP pushes for anything else.
 - **Licence.** The app is GPLv3 (see `LICENSE`) because linphone-sdk is. Keep this repository public so every user can get the source, and link it as the app's **Support URL** or in the description. The FSF considers Apple's App Store terms to conflict with the GPL; only linphone's copyright holder (Belledonne Communications) can object, so ask them for a written OK before a public release, or buy their commercial licence instead.
+- **Availability:** untick **China mainland** (Apple doesn't allow CallKit apps there) and **France** (needs the encryption declaration above).
 - **Store listing:** screenshots (6.9" and 6.5" iPhone), a description, a support URL, a privacy policy URL, and the privacy "nutrition label". The app collects no data; it only talks to the user's own PBX.
 
 Then: your app → **App Store** tab → fill in the version page → choose the build → **Add for Review** → **Submit**.

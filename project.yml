@@ -34,6 +34,9 @@ targets:
         # self-signed certificate (trusted only for the PBX host, see ExtensionDirectory.swift).
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+        # Export compliance: linphone's standard TLS/SRTP, France excluded from availability, so no
+        # documentation is required (see DEPLOY.md). Change this before selling in France.
+        ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes: [voip, audio, remote-notification]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         # Siri calling: "Hey Siri, call 203 with SipPhone", redial from the Phone app's Recents, CarPlay.
@@ -71,4 +74,4 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Raise MARKETING_VERSION for each release and CURRENT_PROJECT_VERSION for every upload.
         MARKETING_VERSION: "0.0.2"
-        CURRENT_PROJECT_VERSION: "44"
+        CURRENT_PROJECT_VERSION: "45"
