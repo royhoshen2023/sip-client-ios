@@ -69,5 +69,6 @@ targets:
         MARKETING_VERSION: "0.0.2"
         CURRENT_PROJECT_VERSION: "41"
         # Until Apple grants the CarPlay entitlement, only Simulator builds carry it (it needs no
-        # provisioning profile there), so the CarPlay screens can be tried in Xcode's CarPlay window.
+        # provisioning profile there). That's for Xcode 26 and earlier (Simulator → I/O → External Displays
+        # → CarPlay); Xcode 27 has no simulator CarPlay and tests on the iPhone through Device Hub.
         "CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]": SipPhone/Resources/SipPhone-Simulator.entitlements
