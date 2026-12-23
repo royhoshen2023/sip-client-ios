@@ -76,7 +76,8 @@ offline or disabled**. Tap the phone button to call one, pull down to reload, or
   Settings stay on the iPhone. Code: `CarPlay/CarPlaySceneDelegate.swift`.
 - **Siri**: "Hey Siri, call 203 with SipPhone" or "call Reception with SipPhone". Spoken names are matched against
   the extension list. Tapping a SipPhone call in the Phone app's Recents also calls back through SipPhone. Code:
-  `SIP/CallIntentHandler.swift`.
+  `SIP/CallIntentHandler.swift`. Siri's example phrases are in `Resources/en.lproj/AppIntentVocabulary.plist`;
+  App Store Connect rejects uploads without them (ITMS-90626).
 - **The CarPlay entitlement**: `com.apple.developer.carplay-communication`, granted by Apple for this app's App ID
   (CarPlay communication app). It's set in `entitlements.properties` in `project.yml`. If you build under your own
   App ID, request it at [developer.apple.com/carplay](https://developer.apple.com/carplay/) (Communication category),
@@ -103,6 +104,7 @@ See [DEPLOY.md](DEPLOY.md) for TestFlight and App Store. The app icon's source i
 - `SIP/PresenceManager.swift`, `Views/ExtensionsView.swift`: the Extensions tab (list plus SIP presence subscriptions)
 - `SIP/PushKitManager.swift`: receives VoIP pushes and hands them to CallKit
 - `SIP/CallIntentHandler.swift`: Siri calling and redial from the Phone app's Recents
+- `Resources/en.lproj/AppIntentVocabulary.plist`: Siri's example phrases (required for upload)
 - `CarPlay/CarPlaySceneDelegate.swift`: the CarPlay screens (Recents and Extensions)
 - `mikopbx-module/`: the MikoPBX push module and `build.sh` to package it
 

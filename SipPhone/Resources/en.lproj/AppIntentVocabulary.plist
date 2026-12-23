@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Siri example phrases. App Store Connect rejects an upload that supports INStartCallIntent without them (ITMS-90626). -->
+<plist version="1.0">
+<dict>
+	<key>IntentPhrases</key>
+	<array>
+		<dict>
+			<key>IntentName</key>
+			<string>INStartCallIntent</string>
+			<key>IntentExamples</key>
+			<array>
+				<string>Call 203 with SipPhone</string>
+				<string>Call Reception on SipPhone</string>
+				<string>Call extension 204 using SipPhone</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
