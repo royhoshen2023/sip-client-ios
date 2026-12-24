@@ -20,6 +20,7 @@ import (
 
 type config struct {
 	teamID, keyID, keyFile, topic string
+	key                           string // APNS_KEY: the .p8 contents, used instead of keyFile
 	listen, clientIPHeader        string
 	productionURL, sandboxURL     string
 	tokenBurst, clientBurst       int
@@ -47,8 +48,9 @@ func envNumber(name string, fallback float64) (float64, error) {
 
 func loadConfig() (config, error) {
 	c := config{
-		teamID:         strings.ToUpper(env("APNS_TEAM_ID", "")),
+		teamID:         strings.ToUpper(env("APNS_TEAM_ID", "XPW47L5J64")),
 		keyID:          strings.ToUpper(env("APNS_KEY_ID", "")),
+		key:            env("APNS_KEY", ""),
 		keyFile:        env("APNS_KEY_FILE", "/run/secrets/apns_key"),
 		topic:          env("APNS_TOPIC", "com.royhoshen2023.sipphone.voip"),
 		listen:         env("LISTEN", ":8080"),
@@ -56,8 +58,12 @@ func loadConfig() (config, error) {
 		productionURL:  strings.TrimRight(env("APNS_PRODUCTION_URL", "https://api.push.apple.com"), "/"),
 		sandboxURL:     strings.TrimRight(env("APNS_SANDBOX_URL", "https://api.sandbox.push.apple.com"), "/"),
 	}
+	if c.keyID == "" {
+		return c, errors.New("APNS_KEY_ID is not set: put the key's 10-character ID in .env next to the compose file, " +
+			"or in the compose file's environment section")
+	}
 	if len(c.teamID) != 10 || len(c.keyID) != 10 {
-		return c, errors.New("APNS_TEAM_ID and APNS_KEY_ID must be set (10 characters each)")
+		return c, errors.New("APNS_TEAM_ID and APNS_KEY_ID must be 10 characters each")
 	}
 	if !strings.HasSuffix(c.topic, ".voip") {
 		return c, errors.New("APNS_TOPIC must be the app's bundle ID followed by .voip")
@@ -102,9 +108,9 @@ func main() {
 	if err != nil {
 		logger.Fatal(err)
 	}
-	key, err := loadKey(cfg.keyFile)
+	key, err := loadKey(cfg.key, cfg.keyFile)
 	if err != nil {
-		logger.Fatalf("APNs key %s: %v", cfg.keyFile, err)
+		logger.Fatal(err)
 	}
 
 	rl := &relay{

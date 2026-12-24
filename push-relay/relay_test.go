@@ -360,18 +360,43 @@ func TestParseKeyAcceptsP8WithAndWithoutHeaders(t *testing.T) {
 	withHeaders := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})
 	path := filepath.Join(t.TempDir(), "AuthKey.p8")
 	os.WriteFile(path, withHeaders, 0o600)
-	if _, err := loadKey(path); err != nil {
-		t.Errorf("with headers: %v", err)
+	if _, err := loadKey("", path); err != nil {
+		t.Errorf("file with headers: %v", err)
 	}
-	body := strings.Join(strings.Split(string(withHeaders), "\n")[1:4], "\n")
+	lines := strings.Split(strings.TrimSpace(string(withHeaders)), "\n")
+	body := strings.Join(lines[1:len(lines)-1], "\n")
 	if _, err := parseKey([]byte(body)); err != nil {
 		t.Errorf("without headers: %v", err)
+	}
+
+	// APNS_KEY in .env: one line, as the joined base64, as PEM with literal \n, or PEM with spaces.
+	oneLine := strings.Join(lines[1:len(lines)-1], "")
+	for name, value := range map[string]string{
+		"joined base64":   oneLine,
+		"PEM with \\n":    strings.Join(lines, `\n`),
+		"PEM on one line": strings.Join(lines, " "),
+		"multi-line PEM":  string(withHeaders),
+	} {
+		got, err := loadKey(value, filepath.Join(t.TempDir(), "missing.p8"))
+		if err != nil || !got.Equal(key) {
+			t.Errorf("APNS_KEY as %s: %v", name, err)
+		}
+	}
+	other, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	otherDer, _ := x509.MarshalPKCS8PrivateKey(other)
+	otherPath := filepath.Join(t.TempDir(), "other.p8")
+	os.WriteFile(otherPath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: otherDer}), 0o600)
+	if got, _ := loadKey(oneLine, otherPath); !got.Equal(key) {
+		t.Error("APNS_KEY should win over the key file")
+	}
+	if _, err := loadKey("", filepath.Join(t.TempDir(), "missing.p8")); err == nil || !strings.Contains(err.Error(), "set APNS_KEY") {
+		t.Errorf("missing key error: %v", err)
 	}
 	if _, err := parseKey([]byte("hello")); err == nil {
 		t.Error("garbage accepted")
 	}
-	other, _ := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
-	der384, _ := x509.MarshalPKCS8PrivateKey(other)
+	p384, _ := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	der384, _ := x509.MarshalPKCS8PrivateKey(p384)
 	if _, err := parseKey(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der384})); err == nil {
 		t.Error("P-384 key accepted")
 	}
@@ -380,8 +405,12 @@ func TestParseKeyAcceptsP8WithAndWithoutHeaders(t *testing.T) {
 func TestConfigNeedsKeyIDs(t *testing.T) {
 	t.Setenv("APNS_TEAM_ID", "")
 	t.Setenv("APNS_KEY_ID", "")
-	if _, err := loadConfig(); err == nil {
-		t.Error("missing team and key ID accepted")
+	if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), ".env") {
+		t.Errorf("missing key ID: %v", err)
+	}
+	t.Setenv("APNS_KEY_ID", "KEY1234567")
+	if c, err := loadConfig(); err != nil || c.teamID != "XPW47L5J64" {
+		t.Errorf("team ID should default to SipPhone's: %+v, %v", c, err)
 	}
 	t.Setenv("APNS_TEAM_ID", "abcde12345")
 	t.Setenv("APNS_KEY_ID", "KEY1234567")

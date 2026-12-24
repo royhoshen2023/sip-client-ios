@@ -16,6 +16,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -25,21 +26,39 @@ import (
 // 20 minutes, so one token is reused for 40 minutes.
 const jwtMaxAge = 40 * time.Minute
 
-// loadKey reads the APNs .p8 auth key (PKCS#8, P-256), with or without its BEGIN/END lines.
-func loadKey(path string) (*ecdsa.PrivateKey, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
+var pemMarker = regexp.MustCompile(`-----[A-Z ]+-----`)
+
+// loadKey returns the APNs .p8 auth key from the APNS_KEY value if there is one, else from the file.
+func loadKey(value, path string) (*ecdsa.PrivateKey, error) {
+	if strings.TrimSpace(value) != "" {
+		key, err := parseKey([]byte(strings.ReplaceAll(value, `\n`, "\n")))
+		if err != nil {
+			return nil, fmt.Errorf("APNS_KEY: %w", err)
+		}
+		return key, nil
 	}
-	return parseKey(data)
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, errors.New("no APNs key: set APNS_KEY to the .p8 file's contents (in .env or in the compose file), " +
+			"or mount the file at " + path)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("APNs key file %s: %w", path, err)
+	}
+	key, err := parseKey(data)
+	if err != nil {
+		return nil, fmt.Errorf("APNs key file %s: %w", path, err)
+	}
+	return key, nil
 }
 
+// parseKey reads a .p8 key (PKCS#8, P-256): a PEM file, or just its base64 lines, joined or not.
 func parseKey(data []byte) (*ecdsa.PrivateKey, error) {
 	var der []byte
 	if block, _ := pem.Decode(data); block != nil {
 		der = block.Bytes
 	} else {
-		raw := strings.Join(strings.Fields(string(data)), "")
+		raw := strings.Join(strings.Fields(pemMarker.ReplaceAllString(string(data), "")), "")
 		decoded, err := base64.StdEncoding.DecodeString(raw)
 		if err != nil {
 			return nil, errors.New("not a .p8 key (no PEM block, not base64)")

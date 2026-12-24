@@ -21,19 +21,15 @@ don't need it: the module posts each push here and the relay passes it on to App
 ## Set up
 
 You need Docker (with Compose), a Cloudflare account and a domain whose DNS is on Cloudflare.
+On a Synology NAS, follow [Synology NAS](#synology-nas-container-manager) below instead of steps 2, 4 and 5.
 
 1. **APNs key.** Use the key you already have, or make one: [Apple Developer → Keys](https://developer.apple.com/account/resources/authkeys/list)
    → **+** → tick **Apple Push Notifications service (APNs)** → Configure → **Sandbox & Production**
    → Save → Download (Apple lets you download it once). Note its **Key ID**.
-2. **Get this folder and add the key.** The key file stays on this machine (git ignores `secrets/`):
+2. **Get this folder.**
    ```bash
    git clone https://github.com/royhoshen2023/sip-client-ios.git && cd sip-client-ios/push-relay
    ```
-   ```bash
-   mkdir -p secrets && chmod 700 secrets && cp ~/Downloads/AuthKey_XXXXXXXXXX.p8 secrets/AuthKey.p8 && chmod 644 secrets/AuthKey.p8
-   ```
-   (The folder is closed to other users; the file itself must be readable for the relay, which runs as
-   an unprivileged user in its container.)
 3. **Cloudflare Tunnel.** In the Cloudflare dashboard: **Zero Trust → Networks → Tunnels → Create a
    tunnel → Cloudflared**, name it (e.g. `sipphone-push`), and copy the token from the install
    command it shows (the long string after `--token`). You don't need to install anything it lists.
@@ -44,7 +40,15 @@ You need Docker (with Compose), a Cloudflare account and a domain whose DNS is o
    ```bash
    cp .env.example .env
    ```
-   Edit `.env`: `APNS_KEY_ID` (from step 1) and `TUNNEL_TOKEN` (from step 3). `APNS_TEAM_ID` is already SipPhone's.
+   Edit `.env` (git ignores it) and fill in three values:
+   - `APNS_KEY_ID`: from step 1.
+   - `APNS_KEY`: the key itself, on one line. This prints it that way:
+     ```bash
+     grep -v -- ----- ~/Downloads/AuthKey_XXXXXXXXXX.p8 | tr -d '\n'; echo
+     ```
+   - `TUNNEL_TOKEN`: from step 3.
+
+   `APNS_TEAM_ID` is already SipPhone's.
 5. **Start.**
    ```bash
    docker compose up -d --build
@@ -62,11 +66,41 @@ another address goes in the module's **Relay address** field.
 Leave **Bot Fight Mode** off for this domain (Security → Bots), or add a WAF custom rule that skips
 it for the relay's hostname. Otherwise pushes fail with HTTP 403 in the PBX's log.
 
+### Synology NAS (Container Manager)
+
+1. **Files.** On your computer, download this repository (GitHub → **Code → Download ZIP**) and unzip
+   it. In File Station, make a folder such as `docker/SipPush` and upload into it everything in
+   `push-relay/`: `Dockerfile`, `go.mod`, the five `.go` files (the image build runs the tests) and
+   `docker-compose.yml` (you may name it `compose.yaml`).
+2. **Values.** On your computer, make a plain text file `env.txt` with three lines (step 4 above says
+   where each comes from):
+   ```
+   APNS_KEY_ID=ABC123DEFG
+   APNS_KEY=MIGTAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBHkwdwIBAQQg...
+   TUNNEL_TOKEN=eyJhIjoi...
+   ```
+   For `APNS_KEY`, open the `.p8` file in a text editor and join the lines between `BEGIN` and `END`
+   into one, without spaces. Upload `env.txt` to the folder, then rename it to `.env` in File Station
+   (right-click → Rename). Your Mac's Finder hides names that start with a dot, which is why it's
+   renamed on the NAS. Instead of `.env` you can also put the values straight into the compose file,
+   in place of `${APNS_KEY_ID:-}` and the others.
+3. **Start.** Container Manager → **Project → Create**. Name it `sippush`, set the path to the folder,
+   and choose to use the existing compose file. Skip the web portal and finish. The first build takes a
+   minute or two, then both containers run.
+4. **Check.** Container Manager → **Container → sippush-relay-1 → Log** shows
+   `SipPhone push relay on :8080…` when it's running, or names the missing value. Then run
+   `curl https://push.<your domain>/healthz` from any computer.
+
+After changing a value, build the project again (in the project's **Action** menu) so the containers
+are recreated with it. A plain restart keeps the old values.
+
 ## Update
 
 ```bash
 git pull && docker compose up -d --build
 ```
+
+On a Synology, upload the new files and build the project again.
 
 ## Optional: a second limit at Cloudflare
 
@@ -104,8 +138,10 @@ app accepts it only if it decrypts with its own password, `type` and `callId` ma
 
 | Variable | Default | |
 | --- | --- | --- |
-| `APNS_TEAM_ID`, `APNS_KEY_ID` | (required) | Apple team ID and the key's ID |
-| `APNS_KEY_FILE` | `/run/secrets/apns_key` | The `.p8` file (compose mounts `secrets/AuthKey.p8` there) |
+| `APNS_KEY_ID` | (required) | The key's ID |
+| `APNS_KEY` | (required, or the file below) | The `.p8` file's contents: PEM, or its base64 lines joined into one |
+| `APNS_KEY_FILE` | `/run/secrets/apns_key` | Read when `APNS_KEY` is empty. To use a file, mount it there and make it readable by user 65534 |
+| `APNS_TEAM_ID` | `XPW47L5J64` | SipPhone's Apple team ID |
 | `APNS_TOPIC` | `com.royhoshen2023.sipphone.voip` | The app's bundle ID plus `.voip` |
 | `TOKEN_BURST`, `TOKEN_PER_MINUTE` | 10, 20 | Pushes per device token (0 a minute turns it off) |
 | `CLIENT_BURST`, `CLIENT_PER_MINUTE` | 100, 300 | Pushes per PBX address |
