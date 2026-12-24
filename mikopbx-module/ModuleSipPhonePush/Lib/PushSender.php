@@ -2,13 +2,18 @@
 
 namespace Modules\ModuleSipPhonePush\Lib;
 
+use MikoPBX\Common\Models\Sip;
 use MikoPBX\Core\System\SystemMessages;
 use MikoPBX\Core\System\Util;
 use Modules\ModuleSipPhonePush\Models\ModuleSipPhonePush;
 use Modules\ModuleSipPhonePush\Models\PushTokens;
 
 /**
- * Sends Apple VoIP pushes (APNs, token-based auth) to wake the SipPhone app for incoming calls.
+ * Sends Apple VoIP pushes to wake the SipPhone app for incoming calls: through the SipPhone push
+ * relay (no Apple key needed on the PBX), or straight to APNs with this PBX's own auth key.
+ *
+ * Through the relay, the caller's number and name are encrypted for the phone with a key derived
+ * from the extension's SIP password, so the relay only sees the push token and the call id.
  *
  * The app puts RFC 8599 push parameters in the Contact of its REGISTER, e.g.
  *   sip:201@10.0.0.5:5060;transport=tcp;pn-provider=apns.dev;pn-prid=<hex token>:voip;pn-param=TEAMID.com.example.app.voip
@@ -20,6 +25,11 @@ class PushSender
     public const LOG_TAG = 'ModuleSipPhonePush';
     private const TOKEN_MAX_AGE = 60 * 86400;   // forget tokens not seen for 60 days
     private const JWT_MAX_AGE = 50 * 60;        // APNs accepts a provider token for up to 60 minutes
+
+    /** The SipPhone push relay (push-relay/ in the app's repository). */
+    public const DEFAULT_RELAY_URL = 'https://push.hkb57.link';
+    /** HKDF info string; the app derives the same key from its SIP password. */
+    private const ENCRYPTION_INFO = 'SipPhone push v1';
 
     private ?ModuleSipPhonePush $settings;
 
@@ -34,10 +44,36 @@ class PushSender
 
     public function isConfigured(): bool
     {
+        return $this->mode() === 'relay' ? $this->relayUrl() !== '' : $this->hasOwnKey();
+    }
+
+    /** 'relay' or 'own'. */
+    public function mode(): string
+    {
+        return self::effectiveMode($this->settings);
+    }
+
+    public static function effectiveMode(?ModuleSipPhonePush $settings): string
+    {
+        $mode = (string)($settings->push_mode ?? '');
+        if ($mode === 'relay' || $mode === 'own') {
+            return $mode;
+        }
+        return $settings !== null && trim((string)$settings->auth_key) !== '' ? 'own' : 'relay';
+    }
+
+    public function hasOwnKey(): bool
+    {
         return $this->settings !== null
             && trim((string)$this->settings->team_id) !== ''
             && trim((string)$this->settings->key_id) !== ''
             && trim((string)$this->settings->auth_key) !== '';
+    }
+
+    public function relayUrl(): string
+    {
+        $url = rtrim(trim((string)($this->settings->relay_url ?? '')), '/');
+        return $url !== '' ? $url : self::DEFAULT_RELAY_URL;
     }
 
     public function waitSeconds(): int
@@ -297,38 +333,154 @@ class PushSender
      */
     public function send(array $target, array $payload): string
     {
-        try {
-            $jwt = $this->providerToken();
-        } catch (\Throwable $e) {
-            SystemMessages::sysLogMsg(self::LOG_TAG, 'APNs key error: ' . $e->getMessage(), LOG_ERR);
-            $this->lastResult = 'APNs key error: ' . $e->getMessage();
-            return 'error';
-        }
-
-        $host = $target['provider'] === 'apns.dev' ? 'api.sandbox.push.apple.com' : 'api.push.apple.com';
-        $json = (string)json_encode($payload);
-        if (self::curlHasHttp2()) {
-            [$code, $body, $error] = self::postWithCurl($host, $target, $jwt, $json);
-        } else {
-            // MikoPBX's libcurl is often built without HTTP/2, which APNs requires: use the bundled helper.
-            [$code, $body, $error] = self::postWithHelper($host, $target, $jwt, $json);
-        }
+        $relay = $this->mode() === 'relay';
+        [$code, $body, $error] = $relay ? $this->sendViaRelay($target, $payload) : $this->sendDirect($target, $payload);
 
         $reason = (string)(json_decode((string)$body, true)['reason'] ?? $error);
-        $this->lastResult = trim("HTTP {$code} {$reason}");
+        $this->lastResult = $code > 0 ? trim("HTTP {$code} {$reason}") : $reason;
         if ($code === 200) {
             return 'ok';
         }
         $short = substr($target['token'], 0, 8);
-        SystemMessages::sysLogMsg(self::LOG_TAG, "APNs rejected push to {$short}…: HTTP {$code} {$reason}", LOG_WARNING);
+        $via = $relay ? 'Push relay' : 'APNs';
+        SystemMessages::sysLogMsg(self::LOG_TAG, "{$via} refused push to {$short}…: {$this->lastResult}", LOG_WARNING);
 
-        if ($reason === 'ExpiredProviderToken' || $reason === 'InvalidProviderToken') {
+        if (!$relay && ($reason === 'ExpiredProviderToken' || $reason === 'InvalidProviderToken')) {
             @unlink(self::jwtCachePath());
         }
         if ($code === 410 || in_array($reason, ['BadDeviceToken', 'Unregistered', 'DeviceTokenNotForTopic'], true)) {
             return 'invalid';
         }
         return 'error';
+    }
+
+    /** @return array{0:int,1:string,2:string} HTTP code, body, error */
+    private function sendDirect(array $target, array $payload): array
+    {
+        try {
+            $jwt = $this->providerToken();
+        } catch (\Throwable $e) {
+            SystemMessages::sysLogMsg(self::LOG_TAG, 'APNs key error: ' . $e->getMessage(), LOG_ERR);
+            return [0, '', 'APNs key error: ' . $e->getMessage()];
+        }
+
+        $host = $target['provider'] === 'apns.dev' ? 'api.sandbox.push.apple.com' : 'api.push.apple.com';
+        $json = (string)json_encode($payload);
+        if (self::curlHasHttp2()) {
+            return self::postWithCurl($host, $target, $jwt, $json);
+        }
+        // MikoPBX's libcurl is often built without HTTP/2, which APNs requires: use the bundled helper.
+        return self::postWithHelper($host, $target, $jwt, $json);
+    }
+
+    // MARK: - Push relay
+
+    /**
+     * Posts the push to the relay, with the caller details encrypted for the phone. The relay
+     * answers with APNs' own status code and reason.
+     *
+     * @return array{0:int,1:string,2:string} HTTP code, body, error
+     */
+    private function sendViaRelay(array $target, array $payload): array
+    {
+        $extension = (string)($payload['extension'] ?? '');
+        $type = ($payload['type'] ?? '') === 'cancel' ? 'cancel' : 'call';
+        $callId = self::relayCallId((string)($payload['callId'] ?? ''));
+        $caller = (string)($payload['caller'] ?? '');
+        $enc = self::encryptForPhone($extension, [
+            'caller'     => $caller,
+            'callerName' => (string)($payload['callerName'] ?? $caller),
+            'extension'  => $extension,
+            'type'       => $type,
+            'callId'     => $callId,
+            'sentAt'     => (int)($payload['sentAt'] ?? time()),
+        ]);
+        if ($enc === null) {
+            return [0, '', "extension {$extension} has no SIP password to encrypt the push with"];
+        }
+        $request = [
+            'token'       => (string)$target['token'],
+            'environment' => $target['provider'] === 'apns.dev' ? 'sandbox' : 'production',
+            'type'        => $type,
+            'callId'      => $callId,
+            'enc'         => $enc,
+        ];
+
+        $ch = curl_init($this->relayUrl() . '/v1/push');
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => (string)json_encode($request),
+            CURLOPT_HTTPHEADER     => ['content-type: application/json', 'user-agent: ModuleSipPhonePush'],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT        => 8,
+        ]);
+        $body = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $error = curl_error($ch);
+        curl_close($ch);
+        if ($code === 0 && $error === '') {
+            $error = 'push relay unreachable';
+        }
+        return [$code, (string)$body, $error];
+    }
+
+    /** "ok", or what went wrong reaching the relay's health check. */
+    public function relayHealth(): string
+    {
+        $ch = curl_init($this->relayUrl() . '/healthz');
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT        => 5,
+            CURLOPT_HTTPHEADER     => ['user-agent: ModuleSipPhonePush'],
+        ]);
+        $body = trim((string)curl_exec($ch));
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $error = curl_error($ch);
+        curl_close($ch);
+        if ($code === 200 && $body === 'ok') {
+            return 'ok';
+        }
+        return $code > 0 ? "HTTP {$code}" : ($error !== '' ? $error : 'no answer');
+    }
+
+    /** The relay takes call ids of 1-64 characters from A-Z a-z 0-9 . _ - */
+    public static function relayCallId(string $callId): string
+    {
+        $clean = substr((string)preg_replace('/[^A-Za-z0-9._-]/', '', $callId), 0, 64);
+        return $clean !== '' ? $clean : 'call-' . time();
+    }
+
+    /**
+     * Encrypts the fields for the extension's phone, or null if the extension has no SIP password.
+     */
+    public static function encryptForPhone(string $extension, array $fields): ?string
+    {
+        $peer = $extension === '' ? null : Sip::findFirst([
+            'conditions' => "extension = :ext: AND type = 'peer'",
+            'bind'       => ['ext' => $extension],
+        ]);
+        $secret = (string)($peer->secret ?? '');
+        return $secret === '' ? null : self::seal($secret, $fields);
+    }
+
+    /**
+     * AES-256-GCM with a key derived from the SIP password (HKDF-SHA256, no salt, info
+     * "SipPhone push v1"). Returns base64 of nonce (12 bytes) || ciphertext || tag (16 bytes),
+     * the layout of CryptoKit's AES.GCM.SealedBox(combined:).
+     */
+    public static function seal(string $password, array $fields): string
+    {
+        $key = hash_hkdf('sha256', $password, 32, self::ENCRYPTION_INFO);
+        $nonce = random_bytes(12);
+        $tag = '';
+        $plain = (string)json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $cipher = openssl_encrypt($plain, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $nonce, $tag, '', 16);
+        if ($cipher === false) {
+            throw new \RuntimeException('encryption failed');
+        }
+        return base64_encode($nonce . $cipher . $tag);
     }
 
     private static function curlHasHttp2(): bool

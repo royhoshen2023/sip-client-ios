@@ -40,11 +40,18 @@ function aorSettings(string $asterisk, string $ext): string
 
 $sender = new PushSender();
 echo "== ModuleSipPhonePush diagnostics ==\n";
-line('APNs key configured', $sender->isConfigured() ? 'yes' : 'NO (enter Team ID, Key ID and .p8 key in the module settings)');
-$http2 = function_exists('curl_version') && defined('CURL_VERSION_HTTP2') && (curl_version()['features'] & CURL_VERSION_HTTP2);
-line('PHP libcurl HTTP/2', $http2 ? 'yes' : 'no (the bundled helper is used)');
-line('CPU', php_uname('m'));
-line('apns-send helper', PushSender::helperPath() ?? 'MISSING');
+if ($sender->mode() === 'relay') {
+    line('Pushes sent via', 'SipPhone push relay, ' . $sender->relayUrl());
+    $health = $sender->relayHealth();
+    line('Relay reachable', $health === 'ok' ? 'yes' : "NO ({$health}: the PBX must reach it over HTTPS, port 443)");
+} else {
+    line('Pushes sent via', "this PBX's own APNs key");
+    line('APNs key configured', $sender->isConfigured() ? 'yes' : 'NO (enter Team ID, Key ID and .p8 key in the module settings)');
+    $http2 = function_exists('curl_version') && defined('CURL_VERSION_HTTP2') && (curl_version()['features'] & CURL_VERSION_HTTP2);
+    line('PHP libcurl HTTP/2', $http2 ? 'yes' : 'no (the bundled helper is used)');
+    line('CPU', php_uname('m'));
+    line('apns-send helper', PushSender::helperPath() ?? 'MISSING');
+}
 line('Module overrides hook', method_exists(SipPhonePushConf::class, 'overridePJSIPOptions') ? 'present' : 'MISSING');
 
 $stamp = sys_get_temp_dir() . '/sipphone-push-reload';

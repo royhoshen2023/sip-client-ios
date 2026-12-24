@@ -5,7 +5,24 @@
         {{ t._('module_sipphonepush_Intro') }}
     </div>
 
+    <h4 class="ui dividing header">{{ t._('module_sipphonepush_ModeHeader') }}</h4>
+
+    <div class="ten wide field">
+        <label>{{ t._('module_sipphonepush_PushMode') }}</label>
+        {{ form.render('push_mode') }}
+    </div>
+
+    <div id="relay-settings">
+        <div class="ui message">{{ t._('module_sipphonepush_RelayInfo') }}</div>
+        <div class="ten wide field">
+            <label>{{ t._('module_sipphonepush_RelayUrl') }}</label>
+            {{ form.render('relay_url') }}
+        </div>
+    </div>
+
+    <div id="own-key-settings">
     <h4 class="ui dividing header">{{ t._('module_sipphonepush_ApnsHeader') }}</h4>
+    <div class="ui message">{{ t._('module_sipphonepush_OwnKeyInfo') }}</div>
 
     <div class="four wide field">
         <label>{{ t._('module_sipphonepush_TeamId') }}</label>
@@ -23,6 +40,7 @@
             <div class="ui green text">{{ t._('module_sipphonepush_AuthKeyStored') }}</div>
         {% endif %}
         {{ form.render('auth_key') }}
+    </div>
     </div>
 
     <div class="field">

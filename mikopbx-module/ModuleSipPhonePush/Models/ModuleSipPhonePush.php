@@ -5,7 +5,7 @@ namespace Modules\ModuleSipPhonePush\Models;
 use MikoPBX\Modules\Models\ModulesModelsBase;
 
 /**
- * Module settings: the APNs auth key used to send VoIP pushes.
+ * Module settings: how VoIP pushes are sent (the SipPhone push relay, or this PBX's own APNs key).
  */
 class ModuleSipPhonePush extends ModulesModelsBase
 {
@@ -36,6 +36,21 @@ class ModuleSipPhonePush extends ModulesModelsBase
      * @Column(type="string", nullable=true)
      */
     public $auth_key;
+
+    /**
+     * 'relay' (send through the SipPhone push relay) or 'own' (sign with the APNs key above).
+     * Empty: 'own' if a key is stored, else 'relay'.
+     *
+     * @Column(type="string", nullable=true)
+     */
+    public $push_mode;
+
+    /**
+     * Push relay address; empty for PushSender::DEFAULT_RELAY_URL
+     *
+     * @Column(type="string", nullable=true)
+     */
+    public $relay_url;
 
     /**
      * Seconds to wait for the woken phone to re-register before dialing

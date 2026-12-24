@@ -20,7 +20,7 @@ class ModuleSipPhonePushController extends BaseController
     }
 
     /**
-     * Settings page: APNs key, plus the devices that currently have a push token.
+     * Settings page: how pushes are sent, plus the devices that currently have a push token.
      */
     public function indexAction(): void
     {
@@ -61,6 +61,10 @@ class ModuleSipPhonePushController extends BaseController
         if ($record === null) {
             $record = new ModuleSipPhonePush();
         }
+        $mode = (string)($data['push_mode'] ?? '');
+        $record->push_mode = in_array($mode, ['relay', 'own'], true) ? $mode : null;
+        $url = rtrim(trim((string)($data['relay_url'] ?? '')), '/');
+        $record->relay_url = preg_match('~^https://[^\s/]+~', $url) ? $url : '';
         $record->team_id = strtoupper(trim((string)($data['team_id'] ?? '')));
         $record->key_id = strtoupper(trim((string)($data['key_id'] ?? '')));
         // The key field is left empty to keep the stored key.

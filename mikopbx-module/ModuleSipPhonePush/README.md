@@ -15,6 +15,16 @@ lock screen and Home Screen even when the app is closed.
 4. MikoPBX then dials the extension as usual, now reaching the woken app. The app has already shown
    the iOS call screen when the push arrived and attaches the call to it.
 
+**Push relay (v1.5.0):** Apple only accepts pushes for the App Store app when they're signed with the
+app developer's key, so by default the module sends them through the **SipPhone push relay**
+(`https://push.hkb57.link`, source in `push-relay/` of the app's repository), and no Apple key is
+needed on the PBX. Before a push leaves the PBX, the caller's number and name are encrypted
+(AES-256-GCM) with a key derived from the extension's SIP password, which only this PBX and the phone
+know. The relay and Cloudflare in front of it see only the phone's push token, the call id and the
+time, and the app ignores pushes that don't decrypt. If you build the app yourself with your own Apple
+account, choose **This PBX, with my own Apple APNs key** instead, and the PBX sends straight to Apple
+as before. Modules upgraded from 1.4 that already have a key stored keep using it.
+
 **Staying online in the background (v1.3.0):** iOS suspends the app shortly after it leaves the
 screen, so it can't answer Asterisk's qualify OPTIONS, and MikoPBX would mark the extension offline
 and drop its contact. For extensions that registered from the app, the module turns qualify off
@@ -35,10 +45,10 @@ fail2ban blocks brute-force attempts. Each entry returns `number`, `name` and `s
 ## Requirements
 
 - MikoPBX 2024.1 or later, reachable by the iPhone (Wi-Fi or internet).
-- MikoPBX must be able to reach Apple: `api.push.apple.com` and `api.sandbox.push.apple.com` on
-  port 443 (outgoing).
-- A paid Apple Developer account and an **APNs auth key**: in the Apple Developer site, open
-  **Certificates, Identifiers & Profiles → Keys**, add a key with **Apple Push Notifications service
+- With the relay (default): MikoPBX must reach `push.hkb57.link` on port 443 (outgoing).
+- With your own key: MikoPBX must reach `api.push.apple.com` and `api.sandbox.push.apple.com` on port
+  443, and you need the **APNs auth key** of the Apple Developer team that built your copy of the app:
+  in **Certificates, Identifiers & Profiles → Keys**, add a key with **Apple Push Notifications service
   (APNs)** enabled and download the `.p8` file (you can download it only once).
 
 ## Install
@@ -48,8 +58,9 @@ fail2ban blocks brute-force attempts. Each entry returns `number`, `name` and `s
    ./mikopbx-module/build.sh
    ```
 2. In MikoPBX open **Modules → Install from file** and upload `ModuleSipPhonePush.zip`, then enable it.
-3. Open the module's page and enter your **Team ID**, the key's **Key ID**, and paste the contents of the
-   `.p8` file. Save.
+3. Open the module's page. **Send pushes via** is already **SipPhone push relay**: nothing to enter.
+   (Only with your own build of the app: choose your own key, enter your **Team ID** and the key's
+   **Key ID**, and paste the contents of the `.p8` file.) Save.
 4. Open the SipPhone app on the iPhone and register. Within a minute the device appears under
    **Devices with push enabled**.
 
@@ -70,7 +81,12 @@ uses the bundled `bin/apns-send-amd64` / `apns-send-arm64` helper (Go, static; s
 
 
 MikoPBX's system log (**System → System logs**, file `messages`) has lines tagged `ModuleSipPhonePush`:
-- `APNs rejected push … BadDeviceToken`: the build type and APNs environment don't match. Xcode builds
-  use the sandbox; TestFlight and App Store builds use production. The app tells the module which.
+- `Push relay refused push … push relay unreachable` (or a curl error): the PBX can't reach the relay
+  over HTTPS. `diagnose.php` shows **Relay reachable**.
+- `Push relay refused push … TooManyRequests`: the relay's limit per phone or per PBX was hit.
+- `… has no SIP password to encrypt the push with`: the extension has no SIP password set.
+- `APNs refused push … BadDeviceToken` (or `Push relay refused push … BadDeviceToken`): the build type
+  and APNs environment don't match. Xcode builds use the sandbox; TestFlight and App Store builds use
+  production. The app tells the module which.
 - `APNs key error`: the Team ID, Key ID or `.p8` contents are wrong.
 - `libcurl has no HTTP/2 support`: the PBX's curl can't talk to APNs.
