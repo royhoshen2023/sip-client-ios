@@ -252,6 +252,21 @@ final class CallKitManager: NSObject, CXProviderDelegate {
 
     /// The PBX sends a "cancel" push when the caller hangs up before the phone could take the call.
     /// iOS still requires a CallKit report for every VoIP push, so the call is reported and ended at once.
+    /// A push that isn't from this phone's PBX (it didn't decrypt). iOS requires every VoIP push to
+    /// be reported as a call, so report one and end it at once: no ring, no call history entry.
+    func reportRejectedPush(completion: @escaping () -> Void) {
+        if let id = callUUID {
+            // A call is on screen: reporting its UUID again satisfies the rule and leaves it alone.
+            provider.reportNewIncomingCall(with: id, update: CXCallUpdate()) { _ in completion() }
+            return
+        }
+        let id = UUID()
+        provider.reportNewIncomingCall(with: id, update: CXCallUpdate()) { [weak self] _ in
+            self?.provider.reportCall(with: id, endedAt: Date(), reason: .failed)
+            completion()
+        }
+    }
+
     func reportCancelledPush(pushCallId: String?, completion: @escaping () -> Void) {
         if awaitingInvite, let id = callUUID, pushCallId == nil || pushCallId == self.pushCallId {
             appLog("SipPhone: caller hung up before the INVITE arrived, ending the call screen")
