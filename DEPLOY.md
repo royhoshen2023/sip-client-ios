@@ -23,7 +23,8 @@ For a phone app that talks to your own MikoPBX, **TestFlight** is usually the ri
    - Name: anything not taken (for example "SipPhone for MikoPBX").
    - Bundle ID: `com.royhoshen2023.sipphone` (pick it from the list).
    - SKU: any text, for example `sipphone`.
-3. **Push (VoIP calls while the app is closed).** Release builds get **production** push tokens. The app announces `pn-provider=apns` and the MikoPBX module sends to `api.push.apple.com` automatically. The same `.p8` key works for development and production, so nothing changes on the PBX.
+3. **Push (VoIP calls while the app is closed).** Release builds get **production** push tokens. The app announces `pn-provider=apns` and the MikoPBX module sends to production automatically (through the relay, or to `api.push.apple.com` with its own key). The same `.p8` key works for development and production, so nothing changes on the PBX.
+   - **Push relay:** App Store users' PBXs send pushes through the relay you run (`push-relay/`, at `https://push.hkb57.link`), which holds the `.p8`. Keep it running: if it's down, their phones only ring while the app is open. Setup and updates: [push-relay/README.md](push-relay/README.md).
 
 ## Upload a build (every release)
 

@@ -55,8 +55,12 @@ You need Docker (with Compose), a Cloudflare account and a domain whose DNS is o
    ```
    It answers `ok`. `docker compose logs -f relay` shows each push as it goes out.
 
-Then put `https://push.<your domain>` in the module as the relay URL (it's the module's default
-once the module ships with it).
+SipPhone's relay is `https://push.hkb57.link`, the module's default (1.5.0 and later). A relay at
+another address goes in the module's **Relay address** field.
+
+**Cloudflare security settings:** PBXs are scripts, not browsers, so they can't pass a challenge.
+Leave **Bot Fight Mode** off for this domain (Security → Bots), or add a WAF custom rule that skips
+it for the relay's hostname. Otherwise pushes fail with HTTP 403 in the PBX's log.
 
 ## Update
 
@@ -92,7 +96,7 @@ The phone receives `{"aps":{},"v":1,"type":…,"callId":…,"enc":…}`.
 info = `SipPhone push v1`, 32 bytes). The plaintext is JSON:
 `{"caller","callerName","extension","type","callId","sentAt"}`, `sentAt` in Unix seconds. The
 app accepts it only if it decrypts with its own password, `type` and `callId` match the push, and
-`sentAt` is within 5 minutes.
+`sentAt` is within 10 minutes of the phone's clock. Anything else is ended at once without ringing.
 
 `GET /healthz` answers `ok`.
 

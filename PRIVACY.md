@@ -1,10 +1,12 @@
 # Privacy Policy: Simple Sip Phone
 
-_Effective 20 December 2026_
+_Effective 24 December 2026_
 
 Simple Sip Phone is a phone app for your own office phone system (PBX). It is built so that
-**the developer never receives any of your data**: there is no developer server, no account
-with us, no analytics, no advertising and no tracking.
+**the developer never receives your calls, contacts or account details**: there is no account
+with us, no analytics, no advertising and no tracking. The only service the developer runs is
+an optional push relay that passes incoming-call notifications from your PBX to Apple. Who is
+calling is encrypted before it leaves your PBX, so the relay can't read it (see below).
 
 ## What stays on your iPhone
 
@@ -32,12 +34,26 @@ The app only connects to the PBX you enter, plus Apple's services described belo
 Whoever runs the PBX may keep logs or recordings of calls under their own policies.
 Ask your PBX administrator about those.
 
+**Through the SipPhone push relay** (run by the developer; only if your PBX's push module sends
+through it, which is its default):
+
+- When someone calls you, your PBX sends the relay your iPhone's push token, whether it's a call
+  or a cancelled call, and a call ID. The caller's number and name, your extension and the time
+  are encrypted by your PBX with a key made from your extension's SIP password, which only your PBX
+  and your iPhone know. The relay and Cloudflare, which carries the connection to it, can't read them.
+- The relay passes the notification to Apple and keeps nothing. Its log has one line per
+  notification: the first 8 characters of the push token, call or cancel, Apple's answer and the
+  time it took. Cloudflare and the relay also see your PBX's internet address, which the relay uses
+  only to limit how many notifications one PBX can send.
+- The app shows a notification only if it decrypts with your SIP password. Others are ignored.
+
 **To Apple:**
 
 - **Push notifications for incoming calls.** If your PBX has the SipPhone push module, it sends
-  a notification through Apple Push Notification service when someone calls you. The
-  notification contains the caller's number and name, your extension and a call ID. Apple
-  delivers it to your iPhone under [Apple's privacy policy](https://www.apple.com/legal/privacy/).
+  a notification through Apple Push Notification service when someone calls you, either through
+  the relay above or directly with its own Apple key. The notification contains the call ID and
+  the caller's number and name, your extension and the time (encrypted, when sent through the
+  relay). Apple delivers it to your iPhone under [Apple's privacy policy](https://www.apple.com/legal/privacy/).
 - **iOS calling features.** Calls appear in the Phone app's Recents and on the iOS call screen,
   as with any CallKit app. iOS may sync Recents across your devices through iCloud if you
   have that turned on.

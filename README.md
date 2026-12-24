@@ -52,8 +52,25 @@ For the IP phone to call the iPhone reliably, both should register with a PBX or
 `mikopbx-module/ModuleSipPhonePush` is a MikoPBX module that wakes the app with an Apple VoIP push
 when its extension is called. The app sends its push token to the PBX in its registration, shows the
 iOS call screen as soon as the push arrives, and attaches the SIP call to it when it comes in. See
-[the module's README](mikopbx-module/ModuleSipPhonePush/README.md) for setup. It needs a paid Apple
-Developer account and an APNs auth key (`.p8`).
+[the module's README](mikopbx-module/ModuleSipPhonePush/README.md) for setup.
+
+## Push relay
+
+Apple only delivers pushes for the App Store app when they're signed with the developer's APNs key
+(`.p8`), so a PBX owner can't sign them. `push-relay/` is a small Docker service the developer runs
+(at `https://push.hkb57.link`, behind a Cloudflare Tunnel) that holds the key and passes pushes from
+any MikoPBX with the module on to Apple. It's the module's default (1.5.0 and later).
+
+- The PBX encrypts the caller's number and name, the call type, call id and send time with
+  AES-256-GCM, under a key derived from the extension's SIP password (HKDF-SHA256, info
+  `SipPhone push v1`). The relay and Cloudflare see only the push token and call id.
+- The app (`PushContent` in `SIP/PushKitManager.swift`) decrypts with its own password. It ends at once,
+  without ringing, any push that doesn't decrypt, whose clear type or call id differ from the encrypted
+  ones, or whose send time is more than 10 minutes off.
+- The relay is open to any PBX, limited per push token and per PBX address, and only serves SipPhone's
+  topic. Setup, API and settings: [push-relay/README.md](push-relay/README.md).
+- A PBX can still send with its own key (the module's "own key" mode), for anyone who builds the app
+  with their own Apple account. Those pushes are in clear, as before.
 
 ## Extensions tab (live status)
 
@@ -107,6 +124,7 @@ See [DEPLOY.md](DEPLOY.md) for TestFlight and App Store. The app icon's source i
 - `Resources/en.lproj/AppIntentVocabulary.plist`: Siri's example phrases (required for upload)
 - `CarPlay/CarPlaySceneDelegate.swift`: the CarPlay screens (Recents and Extensions)
 - `mikopbx-module/`: the MikoPBX push module and `build.sh` to package it
+- `push-relay/`: the push relay (Go, Docker, Cloudflare Tunnel)
 
 ## Notes
 
@@ -116,6 +134,7 @@ See [DEPLOY.md](DEPLOY.md) for TestFlight and App Store. The app icon's source i
 ## Privacy
 
 See [PRIVACY.md](PRIVACY.md). The app sends nothing to the developer: only to your own PBX and Apple's push service.
+The push relay only passes on encrypted call notifications from the PBX and keeps nothing.
 
 ## License
 

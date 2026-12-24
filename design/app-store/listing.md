@@ -16,8 +16,9 @@ https://github.com/royhoshen2023/sip-client-ios
 https://github.com/royhoshen2023/sip-client-ios/blob/main/PRIVACY.md
 
 ## App Privacy (the "nutrition label")
-Answer **"No, we do not collect data from this app."** The developer receives nothing; the app only
-talks to the user's own PBX and to Apple's push service (see PRIVACY.md).
+Answer **"No, we do not collect data from this app."** The app only talks to the user's own PBX and
+to Apple's push service. The push relay (which the PBX, not the app, sends to) gets the caller details
+encrypted, can't read them, and keeps nothing beyond delivering the push in real time (see PRIVACY.md).
 
 ## Marketing URL (optional)
 https://github.com/royhoshen2023/sip-client-ios
@@ -133,7 +134,7 @@ Contact for review questions: [YOUR NAME], [EMAIL], [PHONE]
    - An **echo test or voice menu (IVR)** extension the reviewer can dial.
    - No callback number: the notes ask the reviewer to contact you, so **be ready to call the test
      extension** while the app is "In Review" (watch App Store Connect and the contact email/phone).
-4. **Push module installed** (ModuleSipPhonePush with your APNs key), so ringing with the app
-   closed works for the reviewer.
+4. **Push module installed** (ModuleSipPhonePush, through the push relay or with your APNs key),
+   so ringing with the app closed works for the reviewer.
 5. Test all of it yourself from **mobile data** (not your Wi-Fi) before submitting.
 
