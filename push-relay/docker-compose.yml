@@ -1,0 +1,39 @@
+# SipPhone push relay behind a Cloudflare Tunnel. No ports are opened on this machine:
+# cloudflared connects out to Cloudflare, which serves https://<your hostname> and passes
+# requests to the relay over the compose network. Setup: README.md.
+services:
+  relay:
+    build: .
+    restart: unless-stopped
+    environment:
+      APNS_TEAM_ID: ${APNS_TEAM_ID:?set APNS_TEAM_ID in .env}
+      APNS_KEY_ID: ${APNS_KEY_ID:?set APNS_KEY_ID in .env}
+      APNS_TOPIC: ${APNS_TOPIC:-com.royhoshen2023.sipphone.voip}
+      # Rate limits per PBX are counted by the address Cloudflare reports.
+      CLIENT_IP_HEADER: CF-Connecting-IP
+      TOKEN_BURST: ${TOKEN_BURST:-10}
+      TOKEN_PER_MINUTE: ${TOKEN_PER_MINUTE:-20}
+      CLIENT_BURST: ${CLIENT_BURST:-100}
+      CLIENT_PER_MINUTE: ${CLIENT_PER_MINUTE:-300}
+    secrets:
+      - apns_key
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Don't publish port 8080: the relay trusts CF-Connecting-IP, which only cloudflared may set.
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env}
+    depends_on:
+      - relay
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+secrets:
+  apns_key:
+    file: ./secrets/AuthKey.p8
