@@ -73,8 +73,17 @@ Simple Sip Phone is free software under the GNU GPL v3. The full source code, th
 sip,voip,pbx,softphone,extension,office phone,desk phone,business calls,intercom,blf,sip phone
 
 ## What's New
-App Store Connect has no What's New field for the first version (0.0.2). For the next update, start from:
-First release: answer calls from the Lock Screen or in CarPlay, see every extension's live status, a familiar keypad, and a call log with missed-call alerts.
+
+**0.0.3** (build 46):
+```
+Your iPhone now rings even when the app is closed, on any MikoPBX, with no Apple developer account needed.
+
+• Free push relay: install the free SipPhone module (version 1.5 or later) on your MikoPBX, and incoming calls wake the app and ring on the Lock Screen, in CarPlay and on your headphones.
+• Private by design: your PBX encrypts the caller's name and number, and only your iPhone can read them.
+• Calls that don't come from your own PBX are ignored, so nobody else can make your phone ring.
+```
+
+**0.0.2:** first version, so App Store Connect had no What's New field.
 
 ## App Review Information
 
