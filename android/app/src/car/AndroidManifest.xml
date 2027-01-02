@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android Auto: SipPhone's Recents and Extensions on the car's screen (car/SipPhoneCarAppService.kt).
+  Google takes calling apps for cars on Play's internal and closed testing tracks only, while the category
+  is in beta, so this manifest and the car code are in test builds (debug) always, and in a release build
+  only when it's built with -PandroidAuto=true (app/build.gradle.kts).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <!-- Exported for the car host to bind; the service's host check (createHostValidator) decides who may. -->
+        <service
+            android:name=".car.SipPhoneCarAppService"
+            android:exported="true"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.CALLING" />
+            </intent-filter>
+        </service>
+        <!-- The tab template needs car API level 6. -->
+        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="6" />
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+    </application>
+</manifest>

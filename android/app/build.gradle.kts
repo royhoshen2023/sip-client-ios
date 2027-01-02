@@ -19,6 +19,11 @@ fun uploadValue(name: String): String? = upload.getProperty(name) ?: System.gete
 // Google's Gradle plugin. The file isn't secret. Without it the app builds and works, but calls ring only
 // while it runs (the Account tab says so).
 val appId = "com.royhoshen2023.sipphone"
+
+// Android Auto (car/ and src/car/): in test builds always, in a release build only with -PandroidAuto=true.
+// Google takes calling apps for cars on Play's internal and closed testing tracks only while the category is
+// in beta, and rejects them in open testing and production, so the tag workflow's Play build leaves it out.
+val androidAuto = providers.gradleProperty("androidAuto").map { it.toBoolean() }.getOrElse(false)
 val googleServices = file("google-services.json").takeIf { it.exists() }?.let { JsonSlurper().parse(it) as Map<*, *> }
 
 /** The values Firebase reads from the app's resources at start-up, for this package, or none. */
@@ -106,6 +111,15 @@ android {
     buildConfig = true
     resValues = true
   }
+  sourceSets {
+    fun com.android.build.api.dsl.AndroidSourceSet.car() {
+      kotlin.directories += "src/car/kotlin"
+      res.directories += "src/car/res"
+      manifest.srcFile("src/car/AndroidManifest.xml")
+    }
+    getByName("debug").car()
+    if (androidAuto) getByName("release").car()
+  }
   testOptions {
     unitTests.isReturnDefaultValues = true
   }
@@ -131,6 +145,9 @@ dependencies {
   // linphone plays the phone's own ringtone only with this library present.
   implementation(libs.androidx.media)
   implementation(libs.kotlinx.coroutines.android)
+  // Android Auto (see androidAuto above).
+  debugImplementation(libs.androidx.car.app)
+  if (androidAuto) releaseImplementation(libs.androidx.car.app)
   // Pushes that wake the app for calls (see push/PushService.kt).
   implementation(platform(libs.firebase.bom))
   implementation(libs.firebase.messaging)

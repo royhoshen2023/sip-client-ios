@@ -201,7 +201,7 @@ object Presence {
             return
         }
         try {
-            val event = core.createSubscribe(address, "presence", EXPIRES) ?: error("no event")
+            val event = core.createSubscribe(address, "presence", EXPIRES)
             event.addCustomHeader("Accept", "application/pidf+xml")
             if (event.sendSubscribe(null) != 0) error("not sent")
             subscriptions[number] = event
@@ -213,12 +213,18 @@ object Presence {
     }
 
     private fun unsubscribe(number: String) {
-        subscriptions.remove(number)?.let { runCatching { it.terminate() } }
+        subscriptions.remove(number)?.let {
+            try {
+                it.terminate()
+            } catch (_: Exception) {
+                // already ended
+            }
+        }
         setLive(number, null)
     }
 
     private fun number(event: Event): String? =
-        subscriptions.entries.firstOrNull { it.value == event }?.key ?: event.resource?.username
+        subscriptions.entries.firstOrNull { it.value == event }?.key ?: event.resource.username
 
     private fun subscriptionChanged(event: Event, state: SubscriptionState) {
         val number = number(event) ?: return
@@ -226,7 +232,7 @@ object Presence {
         when (state) {
             SubscriptionState.Error -> {
                 subscriptions.remove(number)
-                val code = event.errorInfo?.protocolCode ?: 0
+                val code = event.errorInfo.protocolCode
                 AppLog.log("SipPhone: presence subscription for $number failed with $code")
                 when {
                     code == 404 -> setLive(number, ExtensionPresence.NotFound)
