@@ -4,17 +4,21 @@ The Android version of Simple Sip Phone: Kotlin, Jetpack Compose (Material 3) an
 the iPhone app, [linphone-sdk](https://gitlab.linphone.org/BC/public/linphone-sdk) 5.5. It follows the
 iPhone app's rules and wording; each Kotlin file names the Swift file it mirrors, so the two stay in step.
 
-**Status: 0.1.0, in testing.** It isn't on Google Play yet: a closed test comes first.
+**Status: 0.2.0, in testing.** It isn't on Google Play yet: a closed test comes first.
 
 | Works now | Still to come |
 |---|---|
 | Account, registration, "Failed: Forbidden" explained, no retries after a wrong password | Google Play closed test, then release |
-| Keypad, Redial, outgoing and incoming calls | Extensions, Recordings and Do Not Disturb (0.2) |
-| Ringing after the app was closed: pushes through Firebase, with module 1.13.0 and the relay (see below) | Android Auto (planned later) |
+| Keypad, Redial, outgoing and incoming calls | Android Auto in Play builds, once Google takes calling apps for cars out of beta |
+| Ringing after the app was closed: pushes through Firebase, with module 1.13.0 and the relay (see below) | |
 | Android's call system: Bluetooth headsets, watches and cars can answer and hang up | |
 | Call notification: Answer and Decline, full screen on a locked phone, then Hang up | |
 | Mute, speaker or Bluetooth, hold, keypad tones (door codes) | |
 | Recents, missed-call notifications with Call back | |
+| Extensions with live status; the PBX's names on the Keypad, in Recents and on calls (module 1.1.0+) | |
+| Do Not Disturb, the moon on the Keypad (module 1.9.0+) | |
+| Recordings of your own calls, if the PBX's administrator allows it (module 1.7.0+) | |
+| Android Auto: Recents and Extensions on the car's screen, in test builds (see below) | |
 | Setup links from the MikoPBX module, Share log and help for phones that stop closed apps (Account tab) | |
 
 ## Install a test build
@@ -34,6 +38,46 @@ Until the app is on Google Play, a setup link opens the website's setup page fir
 Phone** button then opens the app. Opening such links straight in the app needs the website to vouch for the
 app's signing key (`.well-known/assetlinks.json`), and that will be the Play key only: the debug key is public,
 and a setup link carries the extension's SIP password.
+
+## Android Auto
+
+Test builds show SipPhone on the car's screen, as CarPlay does on the iPhone: a Recents tab and an Extensions
+tab with live status. Tap a row to call; the car shows its own call screen, and its buttons answer and hang
+up. Account settings stay on the phone.
+
+Google takes calling apps for cars on Google Play's **internal and closed testing tracks only**, while the
+category is in beta, and rejects them in open testing and production. So the car code (`app/src/car/`) and
+the Car App Library are in debug builds always, and in a release build only when it's built with the switch:
+
+```bash
+./gradlew -PandroidAuto=true bundleRelease
+```
+
+The tag workflow's Play build doesn't pass it, so the app on Play has none of it. A bundle built with the
+switch is for a closed test only; Google's page on calling apps for cars also has an early-access form
+(https://forms.gle/VsXEdDEBidxw8q8u8).
+
+**Trying it.** Android Auto shows apps that don't come from Google Play only with its developer settings:
+
+1. On the phone, open Android Auto's settings (Settings → Connected devices → Connection preferences →
+   Android Auto, on most phones), tap **Version** ten times, and allow developer settings.
+2. In the ⋮ menu, open **Developer settings** and turn on **Unknown sources**.
+3. Connect the phone to the car. SipPhone Dev is in the car's app list.
+
+Without a car, use Google's **Desktop Head Unit** on the computer: in Android Studio's SDK Manager, SDK Tools,
+install **Android Auto Desktop Head Unit Emulator**. On the phone, in Android Auto's ⋮ menu, choose **Start
+head unit server**. Then, with the phone connected over USB:
+
+```bash
+adb forward tcp:5277 tcp:5277
+```
+
+```bash
+$ANDROID_HOME/extras/google/auto/desktop-head-unit
+```
+
+Test builds accept any car host, the Desktop Head Unit too; release builds only Google's
+(`app/src/car/res/values/car_hosts.xml`).
 
 ## Build
 
@@ -156,6 +200,15 @@ in it are encrypted with the extension's SIP password, so the relay, Firebase an
   Opening Recents clears them and the tab's badge.
 - **The password** is encrypted with a key kept in the phone's Android Keystore. Nothing is backed up.
 - **Rejected password:** as on the iPhone (see the main README's Notes), with the same hash of the credentials.
+- **The PBX's web interface** (`pbx/PbxClient.kt`): the extension list, Do Not Disturb and recordings come from
+  the Simple Sip Phone module's app API, `https://<PBX>/pbxcore/api/sipphone/…`, then port 4443, with the SIP
+  extension and password (HTTP Basic), as on the iPhone. Nothing is sent while the PBX is known to reject the
+  password. A certificate the phone trusts is used as usual. Any other, such as MikoPBX's own self-signed one,
+  is remembered the first time for that address, and a different one later is refused with a message;
+  Save & register forgets it.
+- **Live status** (`pbx/Presence.kt`): one SIP SUBSCRIBE for presence per extension, at most 500, only while
+  the app is on screen or the car shows it. Unlike an iPhone app, an Android app keeps running in the
+  background, and the PBX's updates would wake it all day.
 
 ## Files
 
@@ -176,9 +229,20 @@ All under `app/src/main/kotlin/com/royhoshen2023/sipphone/`:
 - `notify/MissedCalls.kt`: missed-call notifications (`MissedCallNotifier.swift`)
 - `MainActivity.kt`, `CallActivity.kt`: the tabs; the call screen over the lock screen
 - `AppNavigation.kt`: a tab or keypad number asked for from a notification
-- `ui/`: the Keypad, Recents, Account and call screens, the setup link sheet, the background help, the theme,
-  and the icons
+- `pbx/PbxClient.kt`, `pbx/PbxStorage.kt`: the PBX's web interface, and the address and certificate it
+  remembers (`ExtensionDirectory.swift`)
+- `pbx/Presence.kt`, `pbx/ExtensionStatus.kt`: the extension list and live status (`PresenceManager.swift`)
+- `pbx/DoNotDisturb.kt`: Do Not Disturb (`DoNotDisturb.swift`)
+- `pbx/Recordings.kt`, `pbx/RecordingPlayer.kt`: the recordings list and player (`Recordings.swift`)
+- `ui/`: the Keypad, Recents, Extensions, Recordings, Account and call screens, the setup link sheet, the
+  background help, the theme, and the icons
+
+Android Auto, in test builds only, under `app/src/car/`: `car/SipPhoneCarAppService.kt` and `car/CarLists.kt`
+(`CarPlaySceneDelegate.swift`), with its own manifest and resources.
 
 Unit tests (`app/src/test/`) check setup links against the module's own encoding, pushes against a box made by
 the module's own `PushSender::seal`, the push parameters, the dialing rules, the rejected-password hash, call
-outcomes and the Recents texts, and the background help's makers.
+outcomes and the Recents texts, and the background help's makers. They also check the PBX client against
+local HTTPS servers with test certificates (ports, errors, certificate memory), the presence and status
+rules, Do Not Disturb's answers, the recordings list's paging and texts, and, in `app/src/testDebug/`, the
+car's lists.

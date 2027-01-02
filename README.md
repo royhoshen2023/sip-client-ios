@@ -240,9 +240,9 @@ your own iPhone you need a Mac with Xcode and an Apple ID (a free one works): fo
 | [linphone-sdk](https://gitlab.linphone.org/BC/public/linphone-sdk) © Belledonne Communications | GPLv3 (commercial licence also available from Belledonne) | SIP calling and audio |
 | [Material Icons](https://github.com/google/material-design-icons) "call" glyph © Google | Apache License 2.0 | App icon and call-screen icon artwork (`design/`) |
 | MikoPBX ModuleTemplate logo © MIKO LLC | GPLv3 | Module logo (`mikopbx-module/.../logo.svg`) |
-| [AndroidX](https://developer.android.com/jetpack/androidx) (Jetpack Compose, Core-Telecom, Material 3) © The Android Open Source Project | Apache License 2.0 | The Android app's screens and calls |
+| [AndroidX](https://developer.android.com/jetpack/androidx) (Jetpack Compose, Core-Telecom, Material 3, the Car App Library) © The Android Open Source Project | Apache License 2.0 | The Android app's screens and calls, and Android Auto in test builds |
 | [Kotlin](https://kotlinlang.org) standard library and coroutines © JetBrains | Apache License 2.0 | The Android app |
-| [Material Icons](https://github.com/google/material-design-icons) © Google | Apache License 2.0 | The Android call screen's icons (`android/.../ui/icons/`) |
+| [Material Icons](https://github.com/google/material-design-icons) © Google | Apache License 2.0 | The Android app's icons (`android/.../ui/icons/`, and `android/app/src/car/res/drawable/` for Android Auto) |
 | [Firebase Cloud Messaging](https://github.com/firebase/firebase-android-sdk) © Google | Apache License 2.0; it brings Google Play services libraries, which are under Google's [Android SDK licence](https://developer.android.com/studio/terms) | Pushes that wake the Android app for calls |
 | [JSON-java](https://github.com/stleary/JSON-java) (org.json) | Public domain | The Android app's unit tests only |
 

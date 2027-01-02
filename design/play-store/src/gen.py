@@ -17,6 +17,8 @@ SHOTS = [
     ("3-in-call", "Bluetooth, speaker,<br>mute and hold"),
     ("4-recents", "Every call, with<br>missed-call alerts"),
     ("5-account", "Sign in with your extension<br>or a setup link"),
+    ("6-extensions", "See who's free<br>before you call"),
+    ("7-recordings", "Listen to your<br>recorded calls"),
 ]
 
 # Android's status bar over the screen: the time, then Wi-Fi and battery, with the camera hole in the middle.

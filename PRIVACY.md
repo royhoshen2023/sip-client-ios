@@ -22,9 +22,11 @@ The app stores these on your device only:
   hands them straight to the app on your phone; the app doesn't send the link anywhere. Like any message with a
   password in it, delete it once you're set up.
 - **Your call history** (Recents): number, name, time, length and outcome of each call.
-- **The extension list** last downloaded from your PBX, so the Extensions tab opens quickly (iPhone app).
+- **The extension list** last downloaded from your PBX, so the Extensions tab opens quickly.
 - **Call recordings you play** in the Recordings tab, kept in the app's cache so they play again
-  at once (iPhone app). iOS may remove them when it needs space; signing out (Account → Unregister) deletes them.
+  at once. The phone may remove them when it needs space; signing out (Account → Unregister) deletes them.
+- **Your PBX's web certificate** (Android app): if it isn't one the phone trusts, as MikoPBX's own isn't,
+  the app remembers it the first time and refuses a different one later. Signing in again forgets it.
 - **A log of what the app did recently** (Android app), including its messages with your PBX but not your
   password. It's kept in memory only, until the app closes. It leaves the phone only if you share it
   (Account → Share log), and then only to whoever you choose.
@@ -38,11 +40,12 @@ The app only connects to the PBX you enter, plus the Apple or Google services de
 
 **To your PBX** (run by you or your organisation, not by us):
 
-- Your extension number, and proof that you know its password, to sign in (SIP registration). The iPhone
-  app also signs in over HTTPS to fetch the extension list and the recordings of your calls.
+- Your extension number, and proof that you know its password, to sign in (SIP registration). The app
+  also signs in to the PBX's web interface over HTTPS, with your extension and its password, to fetch the
+  extension list and the recordings of your calls, and for Do Not Disturb.
 - Your calls: the audio, the numbers you call and the numbers that call you.
 - Requests for other extensions' status (busy, free and so on), and your Do Not Disturb setting
-  when you change it (iPhone app; the PBX keeps it and shows it to colleagues as busy).
+  when you change it (the PBX keeps it and shows it to colleagues as busy).
 - Your phone's **push token** (from Apple, or from Google's Firebase on Android), so the PBX can wake the
   app for incoming calls.
 
@@ -122,6 +125,9 @@ haven't registered are counted too, per day, with no account and nothing about t
 - **Android's call system.** Calls are added to Android's call system, so headsets, watches and cars can
   answer and hang up, and a phone call can put yours on hold. The app doesn't ask Android to add them to
   the Phone app's call history.
+- **Android Auto** (test versions of the app). In the car, Google's Android Auto app on your phone shows
+  the app's Recents and extension list on the car's screen, and the calls you make from them, as with any
+  Android Auto app. Google handles this under [Google's privacy policy](https://policies.google.com/privacy).
 - **Google Play.** If you installed the app from Google Play, Google handles that under its own policies.
   If you allowed your phone to share usage and diagnostics with Google, Google Play may pass crash reports
   for the app to the developer, without your name.

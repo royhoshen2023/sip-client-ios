@@ -26,6 +26,13 @@ A FAMILIAR KEYPAD
 • Mute, speaker, Bluetooth and hold
 • Tap the call button with nothing typed to redial the last number
 
+YOUR WHOLE OFFICE
+• Extensions lists everyone on your PBX with live status: free, ringing, on a call or Do Not Disturb
+• Search by number or name, and tap to call
+• The keypad shows who an extension is as you type it
+• Do Not Disturb sends your calls to your busy forwarding, and shows colleagues you're busy
+• Listen to recordings of your calls, if your PBX administrator allows it
+
 NEVER MISS A CALL
 • Recents shows every call with its direction, length and outcome
 • Missed calls show a notification with a Call back button, and a badge on the Recents tab
@@ -43,7 +50,7 @@ PRIVATE BY DESIGN
 • No account, no ads, no tracking
 • Your password is encrypted with a key kept in the phone's Android Keystore
 
-Requirements: Android 9 or later, and a SIP extension on a PBX you can reach from your phone (on your network, or from the internet if your PBX allows it). Ringing while the app is closed needs the free Simple Sip Phone module on MikoPBX.
+Requirements: Android 9 or later, and a SIP extension on a PBX you can reach from your phone (on your network, or from the internet if your PBX allows it). Ringing while the app is closed, Extensions, Do Not Disturb and Recordings need the free Simple Sip Phone module on MikoPBX.
 
 Setup guide, the MikoPBX module and help: www.simplesipphone.app
 
@@ -55,7 +62,7 @@ Simple Sip Phone is free software under the GNU GPL v3. The full source code, th
 |---|---|
 | App icon (512 × 512) | `icon-512.png` |
 | Feature graphic (1024 × 500) | `feature-graphic.png` |
-| Phone screenshots (in this order) | `screenshots/1-keypad.png` … `screenshots/5-account.png` (1080 × 1920) |
+| Phone screenshots (in this order) | `screenshots/1-keypad.png` … `screenshots/7-recordings.png` (1080 × 1920) |
 | Tablet and Chromebook screenshots | leave empty |
 | Video | leave empty |
 
@@ -125,14 +132,17 @@ Data types. All are **collected, not shared**, **required**, and for **App funct
 |---|---|---|
 | Device or other IDs | The Firebase installation ID and push token. Google's Firebase SDK makes them; the token also goes to the user's PBX in the registration, so the PBX can wake the app for calls. | No |
 | Personal info → User IDs | The extension (SIP username), sent to the user's PBX to sign in. | No |
-| Audio → Voice or sound recordings | Call audio, streamed to the PBX during a call. The app keeps none. The PBX may record calls, as its administrator decides. | Yes |
+| Audio → Voice or sound recordings | Call audio, streamed to the PBX during a call. The app records nothing. The PBX may record calls, as its administrator decides; the Recordings tab plays those of the user's own calls, downloaded from the PBX. | Yes |
 | App activity → Other actions | The numbers the user calls and the calls they answer, in the SIP messages to the PBX. | Yes |
 
 Not collected:
 
 - **Share log:** it goes only where the user sends it, through Android's share sheet.
 - **Recents:** stays on the phone.
-- **The password:** the app never sends it, only a digest the PBX checks.
+- **The extension list and downloaded recordings:** they come from the user's PBX and stay on the phone (the
+  recordings in the app's cache, deleted at sign-out).
+- **The password:** it goes only to the user's PBX: as a digest the PBX checks when registering, and over
+  HTTPS to the PBX's web interface for the extension list, Do Not Disturb and recordings.
 - **Shared with third parties:** nothing. Google delivers pushes as a service provider, and calls go to the
   PBX the user chose.
 
@@ -168,14 +178,13 @@ testers don't need the Settings step.
 
 **Release notes** (500 max):
 ```
-The first Android version of Simple Sip Phone, for testing.
+Extensions, Recordings and Do Not Disturb, as in the iPhone app. They need the Simple Sip Phone module on MikoPBX.
 
-• Sign in to your extension by hand or with a setup link from the MikoPBX module.
-• Make and answer calls, with mute, speaker or Bluetooth, hold and keypad tones.
-• Calls ring even when the app is closed (module 1.13 or later).
-• Bluetooth headsets, watches and cars can answer and hang up.
-• Recents, and a notification for each missed call with Call back.
-• Help in the Account tab for phones that stop closed apps from starting.
+• Extensions: everyone on your PBX with live status. Tap to call.
+• The keypad shows the name and status of the extension you type.
+• Do Not Disturb: the keypad's moon sends your calls to your busy forwarding.
+• Recordings: listen to your recorded calls, if your PBX administrator allows it.
+• Names from your PBX in Recents, missed-call notifications and calls.
 ```
 
 **Feedback URL or email** (closed test): https://github.com/royhoshen2023/simple-sip-phone/issues
