@@ -19,6 +19,12 @@ import com.royhoshen2023.sipphone.ui.icons.Groups
 import com.royhoshen2023.sipphone.ui.icons.History
 import com.royhoshen2023.sipphone.pbx.DoNotDisturb
 import com.royhoshen2023.sipphone.pbx.Presence
+import com.royhoshen2023.sipphone.pbx.RecordingPlayer
+import com.royhoshen2023.sipphone.pbx.RecordingsStore
+import com.royhoshen2023.sipphone.sip.AccountSettings
+import com.royhoshen2023.sipphone.ui.icons.GraphicEq
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -46,6 +52,7 @@ private val AppTab.label get() = when (this) {
     AppTab.KEYPAD -> "Keypad"
     AppTab.RECENTS -> "Recents"
     AppTab.EXTENSIONS -> "Extensions"
+    AppTab.RECORDINGS -> "Recordings"
     AppTab.ACCOUNT -> "Account"
 }
 
@@ -53,6 +60,7 @@ private val AppTab.icon get() = when (this) {
     AppTab.KEYPAD -> Icons.Filled.Dialpad
     AppTab.RECENTS -> Icons.Filled.History
     AppTab.EXTENSIONS -> Icons.Filled.Groups
+    AppTab.RECORDINGS -> Icons.Filled.GraphicEq
     AppTab.ACCOUNT -> Icons.Filled.AccountCircle
 }
 
@@ -100,10 +108,42 @@ fun MainScreen() {
                 presence, me = settings.username, isRegistered = state.isRegistered, hasAccount = settings.isComplete,
                 onCall = SipManager::dial, refresh = Presence::refreshDirectory, modifier = Modifier.padding(padding),
             )
+            AppTab.RECORDINGS -> RecordingsTab(settings, Modifier.padding(padding))
             AppTab.ACCOUNT -> AccountScreen(state, settings, Modifier.padding(padding))
         }
     }
     setup?.let { SetupSheet(it, settings) { tab = AppTab.ACCOUNT } }
+}
+
+/** The Recordings tab, with the app's list and player. */
+@Composable
+private fun RecordingsTab(settings: AccountSettings, modifier: Modifier) {
+    val store by RecordingsStore.state.collectAsStateWithLifecycle()
+    val player by RecordingPlayer.state.collectAsStateWithLifecycle()
+    // Each time the tab opens, and for another account.
+    LaunchedEffect("${settings.username}@${settings.domain}") { RecordingsStore.reload(settings) }
+    // Leaving the tab, or a call taking over the screen, stops playback.
+    DisposableEffect(Unit) { onDispose { RecordingPlayer.stop() } }
+    // While a recording plays, the screen stays on: turning off would pause it.
+    val view = LocalView.current
+    DisposableEffect(player.isPlaying) {
+        view.keepScreenOn = player.isPlaying
+        onDispose { view.keepScreenOn = false }
+    }
+    RecordingsScreen(
+        store, player, hasAccount = settings.isComplete,
+        actions = RecordingsActions(
+            reload = { RecordingsStore.reload(settings) },
+            loadMore = { RecordingsStore.loadMore(settings) },
+            toggle = { RecordingPlayer.toggle(it, settings) },
+            stop = RecordingPlayer::stop,
+            scrub = RecordingPlayer::scrub,
+            seek = RecordingPlayer::seek,
+            dismissError = RecordingPlayer::dismissError,
+        ),
+        modifier = modifier,
+        pbxName = Presence::name,
+    )
 }
 
 /** The tab bar, with the number of unseen missed calls on Recents, around the tab's screen. */

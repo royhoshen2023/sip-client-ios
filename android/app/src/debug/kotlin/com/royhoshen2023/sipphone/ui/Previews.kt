@@ -20,6 +20,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.royhoshen2023.sipphone.pbx.DndState
+import com.royhoshen2023.sipphone.pbx.PlayerState
+import com.royhoshen2023.sipphone.pbx.Recording
+import com.royhoshen2023.sipphone.pbx.RecordingsLoad
+import com.royhoshen2023.sipphone.pbx.RecordingsState
 import com.royhoshen2023.sipphone.pbx.ExtensionPresence
 import com.royhoshen2023.sipphone.pbx.PresenceState
 import com.royhoshen2023.sipphone.pbx.WatchedExtension
@@ -200,4 +204,47 @@ fun KeypadDndPreview() = Screen {
             dnd = DndState(isOn = true, isSupported = true, isSaving = true,
                 error = "Do Not Disturb needs the Simple Sip Phone module 1.9.0 or later on the PBX."))
     }
+}
+
+/** Recorded calls with made-up names, the newest a few minutes ago. */
+internal fun demoRecordings(): List<Recording> {
+    val now = System.currentTimeMillis() / 1000
+    val hour = 3600L
+    return listOf(
+        Recording(9, now - hour / 6, "in", "203", "Dana Levi", 185),
+        Recording(8, now - 2 * hour, "out", "215", "", 47),
+        Recording(7, now - 26 * hour, "in", "0521234567", "", 742),
+        Recording(6, now - 30 * hour, "out", "209", "Workshop", 312),
+        Recording(5, now - 76 * hour, "in", "220", "Yossi Cohen", 64),
+        Recording(4, now - 100 * hour, "out", "211", "Accounting", 3725),
+        Recording(3, now - 400 * hour, "in", "0539876543", "", 93),
+    )
+}
+
+internal val demoNames = mapOf("215" to "Reception", "208" to "Accounting")
+
+@Preview(name = "Recordings, playing", widthDp = 393, heightDp = 780, showBackground = true)
+@Preview(name = "Recordings, playing, dark", widthDp = 393, heightDp = 780, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun RecordingsPreview() = Screen {
+    val list = demoRecordings()
+    RecordingsScreen(
+        RecordingsState(list, RecordingsLoad.Loaded, hasMore = true),
+        PlayerState(current = list[1], isPlaying = true, length = 47_000, position = 18_000),
+        hasAccount = true, actions = RecordingsActions(), pbxName = { demoNames[it] ?: "" },
+    )
+}
+
+@Preview(name = "Recordings, getting one", widthDp = 393, heightDp = 360, showBackground = true)
+@Composable
+fun RecordingsLoadingPreview() = Screen {
+    val list = demoRecordings().take(2)
+    RecordingsScreen(RecordingsState(list, RecordingsLoad.Loaded), PlayerState(current = list[0], isLoading = true),
+        hasAccount = true, actions = RecordingsActions())
+}
+
+@Preview(name = "Recordings, turned off", widthDp = 393, heightDp = 500, showBackground = true)
+@Composable
+fun RecordingsOffPreview() = Screen {
+    RecordingsScreen(RecordingsState(load = RecordingsLoad.Disabled), PlayerState(), hasAccount = true, actions = RecordingsActions())
 }

@@ -12,6 +12,8 @@ import com.royhoshen2023.sipphone.history.CallHistory
 import com.royhoshen2023.sipphone.history.CallRecord
 import com.royhoshen2023.sipphone.pbx.DoNotDisturb
 import com.royhoshen2023.sipphone.pbx.Pbx
+import com.royhoshen2023.sipphone.pbx.RecordingPlayer
+import com.royhoshen2023.sipphone.pbx.RecordingsStore
 import com.royhoshen2023.sipphone.pbx.Presence
 import com.royhoshen2023.sipphone.push.PushContent
 import com.royhoshen2023.sipphone.push.PushRegistration
@@ -151,6 +153,7 @@ object SipManager {
         _settings.value = store.load()
         Pbx.start(context)
         DoNotDisturb.start(context)
+        RecordingPlayer.start(context)
 
         val factory = Factory.instance()
         factory.enableLogcatLogs(true)
@@ -300,7 +303,10 @@ object SipManager {
         val identity = "${s.username}@${s.domain}".lowercase()
         val prefs = context.getSharedPreferences("account", Context.MODE_PRIVATE)
         val last = prefs.getString(LAST_IDENTITY, null)
-        if (last != null && last != identity) Presence.accountRemoved(clearList = true)
+        if (last != null && last != identity) {
+            Presence.accountRemoved(clearList = true)
+            forgetRecordings()
+        }
         prefs.edit { putString(LAST_IDENTITY, identity) }
 
         try {
@@ -351,7 +357,15 @@ object SipManager {
             stopWhenCallsEnd = false
             _state.update { it.copy(isRegistered = false, registrationText = "Not registered", problem = null) }
             DoNotDisturb.forget()
+            forgetRecordings()
         }
+    }
+
+    /** Signed out, or another account: the call recordings downloaded for the account go too. */
+    private fun forgetRecordings() {
+        RecordingPlayer.stop()
+        RecordingsStore.clear()
+        RecordingPlayer.clearCache()
     }
 
     private fun handleRegistration(state: RegistrationState, message: String, reason: Reason) {

@@ -2,6 +2,7 @@ package com.royhoshen2023.sipphone
 
 import com.royhoshen2023.sipphone.pbx.Presence
 import com.royhoshen2023.sipphone.pbx.PresenceViewer
+import com.royhoshen2023.sipphone.pbx.RecordingPlayer
 import android.app.Application
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -27,6 +28,7 @@ class SipPhoneApp : Application() {
             }
             override fun onStop(owner: LifecycleOwner) {
                 Presence.setShown(PresenceViewer.PHONE, false)
+                RecordingPlayer.pause()   // no player on the lock screen or in notifications
                 SipManager.appWentToBackground()
             }
         })

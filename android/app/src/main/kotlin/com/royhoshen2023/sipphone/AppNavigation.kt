@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** The app's tabs. */
-enum class AppTab { KEYPAD, RECENTS, EXTENSIONS, ACCOUNT }
+enum class AppTab { KEYPAD, RECENTS, EXTENSIONS, RECORDINGS, ACCOUNT }
 
 /**
  * Requests to the screens from outside them, such as a tapped missed-call notification: which tab to show,
