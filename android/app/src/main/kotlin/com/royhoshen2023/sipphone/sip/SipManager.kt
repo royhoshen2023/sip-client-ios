@@ -10,6 +10,7 @@ import com.royhoshen2023.sipphone.AppTab
 import com.royhoshen2023.sipphone.BuildConfig
 import com.royhoshen2023.sipphone.history.CallHistory
 import com.royhoshen2023.sipphone.history.CallRecord
+import com.royhoshen2023.sipphone.pbx.DoNotDisturb
 import com.royhoshen2023.sipphone.pbx.Pbx
 import com.royhoshen2023.sipphone.pbx.Presence
 import com.royhoshen2023.sipphone.push.PushContent
@@ -149,6 +150,7 @@ object SipManager {
         rejectedPassword = RejectedPassword(context)
         _settings.value = store.load()
         Pbx.start(context)
+        DoNotDisturb.start(context)
 
         val factory = Factory.instance()
         factory.enableLogcatLogs(true)
@@ -348,6 +350,7 @@ object SipManager {
         if (!removeOnly) {
             stopWhenCallsEnd = false
             _state.update { it.copy(isRegistered = false, registrationText = "Not registered", problem = null) }
+            DoNotDisturb.forget()
         }
     }
 
@@ -461,6 +464,8 @@ object SipManager {
         AppLog.log("SipPhone: app became active, renewing the registration")
         reconnectIfStale()
         core.refreshRegisters()
+        // Do Not Disturb may have been changed elsewhere (another phone, the PBX).
+        DoNotDisturb.refreshLater(_settings.value)
     }
 
     fun appWentToBackground() {

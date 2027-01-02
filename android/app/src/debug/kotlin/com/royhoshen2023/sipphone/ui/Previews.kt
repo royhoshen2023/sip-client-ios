@@ -5,6 +5,7 @@ import android.os.SystemClock
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -18,6 +19,7 @@ import com.royhoshen2023.sipphone.history.CallRecord
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
+import com.royhoshen2023.sipphone.pbx.DndState
 import com.royhoshen2023.sipphone.pbx.ExtensionPresence
 import com.royhoshen2023.sipphone.pbx.PresenceState
 import com.royhoshen2023.sipphone.pbx.WatchedExtension
@@ -185,4 +187,17 @@ fun ExtensionsEmptyPreview() = Screen {
 @Preview(name = "Keypad, an extension typed", widthDp = 393, heightDp = 780, showBackground = true)
 @Preview(name = "Keypad, an extension typed, dark", widthDp = 393, heightDp = 780, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-fun KeypadMatchPreview() = Screen { KeypadScreen(registered, initialNumber = "209", presence = demoPresence) }
+fun KeypadMatchPreview() = Screen { KeypadScreen(registered, initialNumber = "209", presence = demoPresence, dnd = DndState(isSupported = true)) }
+
+@Preview(name = "Keypad, Do Not Disturb", widthDp = 393, heightDp = 300, showBackground = true)
+@Preview(name = "Keypad, Do Not Disturb, dark", widthDp = 393, heightDp = 300, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun KeypadDndPreview() = Screen {
+    Column {
+        KeypadScreen(registered, Modifier.height(100.dp), dnd = DndState(isOn = true, isSupported = true))
+        KeypadScreen(registered, Modifier.height(100.dp), dnd = DndState(isOn = false, isSupported = true))
+        KeypadScreen(SipState(registrationText = "Registering…"), Modifier.height(100.dp),
+            dnd = DndState(isOn = true, isSupported = true, isSaving = true,
+                error = "Do Not Disturb needs the Simple Sip Phone module 1.9.0 or later on the PBX."))
+    }
+}

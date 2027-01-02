@@ -20,7 +20,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import com.royhoshen2023.sipphone.ui.icons.Backspace
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
+import com.royhoshen2023.sipphone.pbx.DndState
+import com.royhoshen2023.sipphone.ui.icons.DarkMode
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +65,8 @@ fun KeypadScreen(
     modifier: Modifier = Modifier,
     initialNumber: String = "",
     presence: PresenceState = Presence.state.collectAsStateWithLifecycle().value,
+    dnd: DndState = DndState(),
+    onDnd: (Boolean) -> Unit = {},
 ) {
     var number by rememberSaveable { mutableStateOf(initialNumber) }
     // A number to call from elsewhere (Call back when the account wasn't registered in time).
@@ -76,9 +82,15 @@ fun KeypadScreen(
         // Registration state and the last call's problem, small at the top.
         Column(Modifier.padding(top = 8.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusDot(state.isRegistered, 7)
-                Text(state.registrationText, Modifier.padding(start = 6.dp),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Box(Modifier.size(7.dp).clip(CircleShape).background(
+                    if (dnd.isOn) DndPurple else if (state.isRegistered) CallGreen else Color.Gray))
+                Text(keypadStatus(state, dnd), Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium,
+                    color = if (dnd.isOn) DndPurple else MaterialTheme.colorScheme.onSurfaceVariant)
+                if (dnd.isSupported) DndButton(dnd, onDnd)
+            }
+            dnd.error?.let {
+                Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center)
             }
             state.problem?.let {
                 Text(it.keypadNote, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -171,6 +183,26 @@ private fun MatchedExtension(ext: WatchedExtension, live: ExtensionPresence?) {
             Text(" · ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(status, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
+}
+
+/** "Registered", or "Do Not Disturb" while it's on (with the registration's state when not registered). */
+private fun keypadStatus(state: SipState, dnd: DndState) = when {
+    !dnd.isOn -> state.registrationText
+    state.isRegistered -> "Do Not Disturb"
+    else -> "${state.registrationText} · Do Not Disturb"
+}
+
+/** Turns Do Not Disturb on or off on the PBX: calls then go to the extension's "on busy" forwarding. */
+@Composable
+private fun DndButton(dnd: DndState, onDnd: (Boolean) -> Unit) {
+    IconToggleButton(checked = dnd.isOn, onCheckedChange = onDnd, enabled = !dnd.isSaving) {
+        if (dnd.isSaving) {
+            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        } else {
+            Icon(if (dnd.isOn) Icons.Filled.DarkMode else Icons.Outlined.DarkMode, contentDescription = "Do Not Disturb",
+                tint = if (dnd.isOn) DndPurple else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        }
     }
 }
 

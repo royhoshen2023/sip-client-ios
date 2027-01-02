@@ -17,6 +17,7 @@ import com.royhoshen2023.sipphone.history.CallHistory
 import com.royhoshen2023.sipphone.ui.icons.Dialpad
 import com.royhoshen2023.sipphone.ui.icons.Groups
 import com.royhoshen2023.sipphone.ui.icons.History
+import com.royhoshen2023.sipphone.pbx.DoNotDisturb
 import com.royhoshen2023.sipphone.pbx.Presence
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -65,6 +66,7 @@ fun MainScreen() {
     val unseenMissed by CallHistory.unseenMissed.collectAsStateWithLifecycle()
     val requestedTab by AppNavigation.tab.collectAsStateWithLifecycle()
     val presence by Presence.state.collectAsStateWithLifecycle()
+    val dnd by DoNotDisturb.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(if (settings.isComplete) AppTab.KEYPAD else AppTab.ACCOUNT) }
     AskForCallPermissions()
     LaunchedEffect(requestedTab) {
@@ -84,7 +86,11 @@ fun MainScreen() {
     }
     MainTabs(tab, unseenMissed, onTab = { tab = it }) { padding ->
         when (tab) {
-            AppTab.KEYPAD -> KeypadScreen(state, Modifier.padding(padding))
+            AppTab.KEYPAD -> {
+                // When the Keypad appears, and whenever the registration or the account changes.
+                LaunchedEffect("${settings.username}@${settings.domain}|${state.isRegistered}") { DoNotDisturb.refresh(settings) }
+                KeypadScreen(state, Modifier.padding(padding), dnd = dnd, onDnd = { DoNotDisturb.switch(it, settings) })
+            }
             AppTab.RECENTS -> RecentsScreen(
                 records, canCall = state.isRegistered,
                 onCall = SipManager::dial, onDelete = CallHistory::delete, onClear = CallHistory::clear,
